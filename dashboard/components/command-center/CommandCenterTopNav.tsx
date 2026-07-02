@@ -111,8 +111,11 @@ export default function CommandCenterTopNav({
     <>
       <header
         data-testid="command-center-top-nav"
-        className="fixed top-0 left-0 right-0 z-50 flex items-center justify-between px-4 md:px-6 h-[56px]"
-        style={{ backgroundColor: "var(--color-nav-bg)" }}
+        className="fixed top-0 left-0 right-0 z-50 flex items-center justify-between px-4 md:px-6 h-[52px]"
+        style={{
+          backgroundColor: "#0B2A4A",
+          borderBottom: "1px solid rgba(255,255,255,0.08)",
+        }}
       >
         {/* Left: Brand lockup */}
         <div className="flex items-center gap-3">
@@ -192,11 +195,11 @@ export default function CommandCenterTopNav({
       {mobileMenuOpen && (
         <nav
           id="mobile-nav-menu"
-          className="fixed top-[56px] left-0 right-0 z-40 md:hidden"
+          className="fixed top-[52px] left-0 right-0 z-40 md:hidden"
           style={{
-            backgroundColor: "var(--color-nav-bg)",
+            backgroundColor: "#0B2A4A",
             borderTop: "1px solid rgba(255, 255, 255, 0.1)",
-            boxShadow: "var(--shadow-drawer)",
+            boxShadow: "0 6px 16px rgba(11,42,74,0.2)",
           }}
           aria-label="Mobile navigation"
           data-testid="mobile-nav-menu"

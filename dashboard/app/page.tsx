@@ -171,10 +171,12 @@ export default async function HomePage() {
     <div
       className="cc-main"
       style={{
-        marginTop: 56,
-        padding: "var(--space-8, 32px) var(--space-6, 24px)",
+        marginTop: 52,
+        padding: "24px 28px 64px",
         width: "100%",
-        maxWidth: "100%",
+        maxWidth: 1280,
+        marginLeft: "auto",
+        marginRight: "auto",
       }}
     >
       {/* Non-blocking error banner */}
