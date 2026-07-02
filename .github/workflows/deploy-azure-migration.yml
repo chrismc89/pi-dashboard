@@ -1,0 +1,505 @@
+# ─────────────────────────────────────────────────────────────────────────────
+# GitHub Actions: Azure Region Migration (UK South → US East)
+#
+# One-time migration workflow. Separate from deploy-azure.yml.
+# Triggered manually via workflow_dispatch with region parameters.
+#
+# Secrets needed:
+#   AZURE_CREDENTIALS       — Service principal JSON
+#   DB_ADMIN_PASSWORD       — PostgreSQL admin password
+#   UPLOAD_API_KEY          — Backend upload endpoint auth key
+#
+# ─────────────────────────────────────────────────────────────────────────────
+
+name: Migrate to Azure US East
+
+on:
+  workflow_dispatch:
+    inputs:
+      source_resource_group:
+        description: 'Name of the source (UK South) resource group'
+        required: true
+        type: string
+      target_resource_group:
+        description: 'Name of the target (US East) resource group'
+        required: true
+        type: string
+      target_location:
+        description: 'Target Azure region'
+        required: true
+        default: 'eastus'
+        type: string
+      run_decommission:
+        description: 'Run decommission of source region (only after 48h post-migration)'
+        required: false
+        default: false
+        type: boolean
+
+env:
+  PROJECT_NAME: pi-dashboard
+
+jobs:
+  migrate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Login to Azure
+        uses: azure/login@v2
+        with:
+          creds: ${{ secrets.AZURE_CREDENTIALS }}
+
+      # ─── Infrastructure Provisioning (Task 3.2) ───────────────────────────
+      - name: Create target resource group
+        run: |
+          az group create \
+            --name ${{ inputs.target_resource_group }} \
+            --location ${{ inputs.target_location }}
+
+      - name: Validate Bicep template
+        run: |
+          az deployment group validate \
+            --resource-group ${{ inputs.target_resource_group }} \
+            --template-file infra/azure/main.bicep \
+            --parameters \
+              environmentName=prod \
+              projectName=${{ env.PROJECT_NAME }} \
+              dbAdminPassword=${{ secrets.DB_ADMIN_PASSWORD }} \
+              uploadApiKey=${{ secrets.UPLOAD_API_KEY }} \
+              entraClientId=${{ vars.ENTRA_CLIENT_ID }} \
+              entraTenantId=${{ vars.ENTRA_TENANT_ID }}
+
+      - name: Deploy infrastructure to target region
+        run: |
+          az deployment group create \
+            --resource-group ${{ inputs.target_resource_group }} \
+            --template-file infra/azure/main.bicep \
+            --parameters \
+              environmentName=prod \
+              projectName=${{ env.PROJECT_NAME }} \
+              dbAdminPassword=${{ secrets.DB_ADMIN_PASSWORD }} \
+              uploadApiKey=${{ secrets.UPLOAD_API_KEY }} \
+              entraClientId=${{ vars.ENTRA_CLIENT_ID }} \
+              entraTenantId=${{ vars.ENTRA_TENANT_ID }}
+
+      # ─── Database Migration (Task 3.3) ────────────────────────────────────
+      - name: Get database FQDNs
+        id: get-db-fqdns
+        run: |
+          SOURCE_DB_FQDN=$(az postgres flexible-server list \
+            --resource-group ${{ inputs.source_resource_group }} \
+            --query "[0].fullyQualifiedDomainName" -o tsv)
+          echo "source_db_fqdn=$SOURCE_DB_FQDN" >> "$GITHUB_OUTPUT"
+          echo "Source DB: $SOURCE_DB_FQDN"
+
+          TARGET_DB_FQDN=$(az postgres flexible-server list \
+            --resource-group ${{ inputs.target_resource_group }} \
+            --query "[0].fullyQualifiedDomainName" -o tsv)
+          echo "target_db_fqdn=$TARGET_DB_FQDN" >> "$GITHUB_OUTPUT"
+          echo "Target DB: $TARGET_DB_FQDN"
+
+      - name: Run database migration
+        env:
+          PGPASSWORD: ${{ secrets.DB_ADMIN_PASSWORD }}
+        run: |
+          chmod +x scripts/migrate-db.sh
+          RESULT=$(./scripts/migrate-db.sh \
+            --source-host ${{ steps.get-db-fqdns.outputs.source_db_fqdn }} \
+            --source-db pidashboard \
+            --source-user pidashboardadmin \
+            --target-host ${{ steps.get-db-fqdns.outputs.target_db_fqdn }} \
+            --target-db pidashboard \
+            --target-user pidashboardadmin)
+          echo "$RESULT"
+          echo "## Database Migration Results" >> $GITHUB_STEP_SUMMARY
+          echo '```json' >> $GITHUB_STEP_SUMMARY
+          echo "$RESULT" >> $GITHUB_STEP_SUMMARY
+          echo '```' >> $GITHUB_STEP_SUMMARY
+
+      # ─── Container Image Build & Push (Task 3.4) ─────────────────────────
+      - name: Get ACR login server
+        id: get-acr
+        run: |
+          ACR_NAME=$(echo "${{ env.PROJECT_NAME }}prodacr" | tr -d '-')
+          LOGIN_SERVER=$(az acr show --name "$ACR_NAME" --resource-group ${{ inputs.target_resource_group }} --query loginServer -o tsv)
+          echo "login_server=$LOGIN_SERVER" >> "$GITHUB_OUTPUT"
+          echo "acr_name=$ACR_NAME" >> "$GITHUB_OUTPUT"
+          echo "ACR: $LOGIN_SERVER"
+
+      - name: Login to ACR
+        run: |
+          az acr login --name ${{ steps.get-acr.outputs.acr_name }}
+
+      - name: Build & push backend image
+        run: |
+          docker build \
+            -f Dockerfile.backend \
+            -t ${{ steps.get-acr.outputs.login_server }}/pi-dashboard-backend:${{ github.sha }} \
+            -t ${{ steps.get-acr.outputs.login_server }}/pi-dashboard-backend:latest \
+            .
+          docker push ${{ steps.get-acr.outputs.login_server }}/pi-dashboard-backend:${{ github.sha }}
+          docker push ${{ steps.get-acr.outputs.login_server }}/pi-dashboard-backend:latest
+
+      - name: Build & push frontend image
+        run: |
+          BACKEND_FQDN=$(az containerapp show \
+            --resource-group ${{ inputs.target_resource_group }} \
+            --name ${{ env.PROJECT_NAME }}-prod-backend \
+            --query "properties.configuration.ingress.fqdn" -o tsv)
+
+          BACKEND_URL="https://${BACKEND_FQDN}"
+          echo "Building frontend with BACKEND_URL=${BACKEND_URL}"
+
+          docker build \
+            -f dashboard/Dockerfile.frontend \
+            --build-arg BACKEND_URL="${BACKEND_URL}" \
+            -t ${{ steps.get-acr.outputs.login_server }}/pi-dashboard-frontend:${{ github.sha }} \
+            -t ${{ steps.get-acr.outputs.login_server }}/pi-dashboard-frontend:latest \
+            ./dashboard
+          docker push ${{ steps.get-acr.outputs.login_server }}/pi-dashboard-frontend:${{ github.sha }}
+          docker push ${{ steps.get-acr.outputs.login_server }}/pi-dashboard-frontend:latest
+
+      - name: Update backend container app
+        run: |
+          az containerapp update \
+            --resource-group ${{ inputs.target_resource_group }} \
+            --name ${{ env.PROJECT_NAME }}-prod-backend \
+            --image ${{ steps.get-acr.outputs.login_server }}/pi-dashboard-backend:${{ github.sha }} \
+            --output none
+
+      - name: Update frontend container app
+        run: |
+          az containerapp update \
+            --resource-group ${{ inputs.target_resource_group }} \
+            --name ${{ env.PROJECT_NAME }}-prod-frontend \
+            --image ${{ steps.get-acr.outputs.login_server }}/pi-dashboard-frontend:${{ github.sha }} \
+            --output none
+
+      # ─── Entra ID Configuration (Task 3.5) ───────────────────────────────
+      - name: Get target frontend FQDN
+        id: get-frontend-fqdn
+        run: |
+          FRONTEND_FQDN=$(az containerapp show \
+            --resource-group ${{ inputs.target_resource_group }} \
+            --name ${{ env.PROJECT_NAME }}-prod-frontend \
+            --query "properties.configuration.ingress.fqdn" -o tsv)
+          echo "frontend_fqdn=$FRONTEND_FQDN" >> "$GITHUB_OUTPUT"
+          echo "Target frontend FQDN: $FRONTEND_FQDN"
+
+      - name: Update Entra ID redirect URIs
+        run: |
+          az ad app update \
+            --id ${{ vars.ENTRA_CLIENT_ID2 }} \
+            --web-redirect-uris \
+              "https://${{ steps.get-frontend-fqdn.outputs.frontend_fqdn }}/.auth/login/aad/callback" \
+              "https://runwaypoint.app/.auth/login/aad/callback"
+          echo "✓ Entra ID redirect URIs updated for app ${{ vars.ENTRA_CLIENT_ID2 }}"
+
+      # ─── Health Check & Verification (Task 3.6) ──────────────────────────
+      - name: Wait for container apps to be ready
+        run: |
+          echo "Waiting 30 seconds for container apps to stabilize..."
+          sleep 30
+
+      - name: Run health checks
+        run: |
+          BACKEND_FQDN=$(az containerapp show \
+            --resource-group ${{ inputs.target_resource_group }} \
+            --name ${{ env.PROJECT_NAME }}-prod-backend \
+            --query "properties.configuration.ingress.fqdn" -o tsv)
+          FRONTEND_FQDN="${{ steps.get-frontend-fqdn.outputs.frontend_fqdn }}"
+
+          echo "Running health checks..."
+          echo "Backend:  https://${BACKEND_FQDN}/health"
+          echo "Frontend: https://${FRONTEND_FQDN}/api/health"
+
+          BACKEND_STATUS=$(curl -s -o /dev/null -w "%{http_code}" --max-time 30 "https://${BACKEND_FQDN}/health")
+          if [ "$BACKEND_STATUS" -lt 200 ] || [ "$BACKEND_STATUS" -ge 300 ]; then
+            echo "::error::Backend health check failed with HTTP ${BACKEND_STATUS}"
+            exit 1
+          fi
+          echo "✓ Backend health check passed (HTTP ${BACKEND_STATUS})"
+
+          FRONTEND_STATUS=$(curl -s -o /dev/null -w "%{http_code}" --max-time 30 "https://${FRONTEND_FQDN}/api/health")
+          if [ "$FRONTEND_STATUS" -lt 200 ] || [ "$FRONTEND_STATUS" -ge 300 ]; then
+            echo "::error::Frontend health check failed with HTTP ${FRONTEND_STATUS}"
+            exit 1
+          fi
+          echo "✓ Frontend health check passed (HTTP ${FRONTEND_STATUS})"
+
+      - name: Verify images in ACR
+        run: |
+          ACR_NAME="${{ steps.get-acr.outputs.acr_name }}"
+          SHA="${{ github.sha }}"
+
+          echo "Verifying image tags in ACR (${ACR_NAME})..."
+
+          BACKEND_TAG=$(az acr repository show-tags \
+            --name "$ACR_NAME" \
+            --repository pi-dashboard-backend \
+            --query "[?@ == '${SHA}']" -o tsv)
+          if [ -z "$BACKEND_TAG" ]; then
+            echo "::error::Backend image tag '${SHA}' not found in ACR"
+            exit 1
+          fi
+          echo "✓ Backend image tag '${SHA}' verified in ACR"
+
+          FRONTEND_TAG=$(az acr repository show-tags \
+            --name "$ACR_NAME" \
+            --repository pi-dashboard-frontend \
+            --query "[?@ == '${SHA}']" -o tsv)
+          if [ -z "$FRONTEND_TAG" ]; then
+            echo "::error::Frontend image tag '${SHA}' not found in ACR"
+            exit 1
+          fi
+          echo "✓ Frontend image tag '${SHA}' verified in ACR"
+
+      # ─── CORS & Ingress Verification (Task 3.7) ──────────────────────────
+      - name: Verify CORS configuration
+        run: |
+          echo "Checking CORS allowed origins on backend container app..."
+          CORS_ORIGINS=$(az containerapp show \
+            --resource-group ${{ inputs.target_resource_group }} \
+            --name ${{ env.PROJECT_NAME }}-prod-backend \
+            --query "properties.configuration.ingress.corsPolicy.allowedOrigins" -o tsv)
+
+          FRONTEND_URL="https://${{ steps.get-frontend-fqdn.outputs.frontend_fqdn }}"
+          CUSTOM_DOMAIN="https://runwaypoint.app"
+
+          echo "CORS allowed origins: $CORS_ORIGINS"
+          echo "Expected frontend URL: $FRONTEND_URL"
+          echo "Expected custom domain: $CUSTOM_DOMAIN"
+
+          MISSING_ORIGINS=""
+          if ! echo "$CORS_ORIGINS" | grep -qF "$FRONTEND_URL"; then
+            MISSING_ORIGINS="${MISSING_ORIGINS}  - $FRONTEND_URL\n"
+          fi
+          if ! echo "$CORS_ORIGINS" | grep -qF "$CUSTOM_DOMAIN"; then
+            MISSING_ORIGINS="${MISSING_ORIGINS}  - $CUSTOM_DOMAIN\n"
+          fi
+
+          if [ -n "$MISSING_ORIGINS" ]; then
+            echo "::error::CORS origins missing from backend configuration:"
+            echo -e "$MISSING_ORIGINS"
+            echo "## ❌ CORS Verification Failed" >> $GITHUB_STEP_SUMMARY
+            echo "Missing allowed origins:" >> $GITHUB_STEP_SUMMARY
+            echo -e "$MISSING_ORIGINS" >> $GITHUB_STEP_SUMMARY
+            exit 1
+          fi
+
+          echo "✓ CORS origins verified: both frontend URL and custom domain are allowed"
+          echo "## ✓ CORS Verification Passed" >> $GITHUB_STEP_SUMMARY
+          echo "- Frontend URL: $FRONTEND_URL ✓" >> $GITHUB_STEP_SUMMARY
+          echo "- Custom domain: $CUSTOM_DOMAIN ✓" >> $GITHUB_STEP_SUMMARY
+
+      - name: Verify backend ingress is internal-only
+        run: |
+          echo "Checking backend ingress configuration..."
+          INGRESS_EXTERNAL=$(az containerapp show \
+            --resource-group ${{ inputs.target_resource_group }} \
+            --name ${{ env.PROJECT_NAME }}-prod-backend \
+            --query "properties.configuration.ingress.external" -o tsv)
+
+          echo "Backend ingress external: $INGRESS_EXTERNAL"
+
+          if [ "$INGRESS_EXTERNAL" != "false" ]; then
+            echo "::error::Backend ingress is externally accessible (external=$INGRESS_EXTERNAL). Expected internal-only."
+            echo "## ❌ Ingress Verification Failed" >> $GITHUB_STEP_SUMMARY
+            echo "Backend ingress is externally accessible. It should be configured as internal-only." >> $GITHUB_STEP_SUMMARY
+            exit 1
+          fi
+
+          echo "✓ Backend ingress is internal-only (external=false)"
+          echo "## ✓ Ingress Verification Passed" >> $GITHUB_STEP_SUMMARY
+          echo "Backend ingress is correctly configured as internal-only." >> $GITHUB_STEP_SUMMARY
+
+      # ─── Migration Summary ───────────────────────────────────────────────
+      - name: Output migration status summary
+        run: |
+          FRONTEND_FQDN="${{ steps.get-frontend-fqdn.outputs.frontend_fqdn }}"
+          ACR_NAME="${{ steps.get-acr.outputs.acr_name }}"
+          SHA="${{ github.sha }}"
+
+          cat >> $GITHUB_STEP_SUMMARY <<EOF
+          ## Migration Status Summary
+
+          | Check | Status |
+          |-------|--------|
+          | Infrastructure deployed | ✅ |
+          | Database migrated | ✅ |
+          | Container images pushed | ✅ |
+          | Backend health check | ✅ |
+          | Frontend health check | ✅ |
+          | ACR image tags verified | ✅ |
+          | Entra ID configured | ✅ |
+          | CORS origins verified | ✅ |
+          | Backend ingress internal-only | ✅ |
+
+          ### Target Environment Details
+
+          | Resource | Value |
+          |----------|-------|
+          | Resource Group | \`${{ inputs.target_resource_group }}\` |
+          | Region | \`${{ inputs.target_location }}\` |
+          | Frontend FQDN | \`${FRONTEND_FQDN}\` |
+          | ACR | \`${ACR_NAME}\` |
+          | Image Tag | \`${SHA}\` |
+
+          ### Next Steps
+          - Verify application manually at \`https://${FRONTEND_FQDN}\`
+          - Update DNS CNAME for \`runwaypoint.app\` to point to \`${FRONTEND_FQDN}\`
+          - Source region retained for 48-hour rollback window
+          EOF
+
+      # ─── DNS Cutover Instructions & Rollback ─────────────────────────────
+      - name: Output DNS cutover and rollback instructions
+        run: |
+          FRONTEND_FQDN="${{ steps.get-frontend-fqdn.outputs.frontend_fqdn }}"
+
+          # Get source frontend FQDN for rollback reference
+          SOURCE_FRONTEND_FQDN=$(az containerapp show \
+            --resource-group ${{ inputs.source_resource_group }} \
+            --name ${{ env.PROJECT_NAME }}-prod-frontend \
+            --query "properties.configuration.ingress.fqdn" -o tsv 2>/dev/null || echo "unknown (source may use different naming)")
+
+          cat >> $GITHUB_STEP_SUMMARY <<EOF
+
+          ---
+
+          ## 🌐 DNS Cutover Instructions
+
+          All health checks passed. The target region is ready for traffic.
+
+          ### Step 1: Update DNS CNAME Record
+
+          Update the CNAME record for your custom domain to point to the new target frontend:
+
+          | Setting | Value |
+          |---------|-------|
+          | **Domain** | \`runwaypoint.app\` |
+          | **Record Type** | CNAME |
+          | **New Value** | \`${FRONTEND_FQDN}\` |
+
+          ### Step 2: Verify DNS Propagation
+
+          After updating the CNAME, verify the change has propagated:
+
+          \`\`\`bash
+          nslookup runwaypoint.app
+          # Should resolve to: ${FRONTEND_FQDN}
+          \`\`\`
+
+          Then verify the application loads correctly via the custom domain:
+          - Visit https://runwaypoint.app
+          - Confirm Entra ID login works
+          - Confirm API calls succeed (no CORS errors)
+
+          ---
+
+          ## ⚠️ Rollback Instructions
+
+          If issues are discovered after DNS cutover, follow these steps to revert:
+
+          ### Step 1: Revert DNS to Source Region
+
+          Update the CNAME record back to the source frontend:
+
+          | Setting | Value |
+          |---------|-------|
+          | **Domain** | \`runwaypoint.app\` |
+          | **Record Type** | CNAME |
+          | **Revert To** | \`${SOURCE_FRONTEND_FQDN}\` |
+
+          ### Step 2: Revert CI/CD Variables
+
+          Reset the following GitHub repository variables to their original values:
+
+          | Variable | Revert To |
+          |----------|-----------|
+          | \`AZURE_RESOURCE_GROUP\` | \`${{ inputs.source_resource_group }}\` |
+          | \`AZURE_LOCATION\` | Source region location |
+
+          ### Step 3: Verify Source Region
+
+          Confirm the source region is still serving traffic:
+          \`\`\`bash
+          curl -s -o /dev/null -w "%{http_code}" https://${SOURCE_FRONTEND_FQDN}/api/health
+          \`\`\`
+
+          ### ⏰ Important: 48-Hour Retention Window
+
+          - The source resource group (\`${{ inputs.source_resource_group }}\`) will be retained for **48 hours** after migration.
+          - Full rollback is possible within this window.
+          - After 48 hours, the source region resources are eligible for decommissioning.
+          - **Do NOT delete the source resource group until you are confident the target region is stable.**
+
+          EOF
+
+  # ═══════════════════════════════════════════════════════════════════════════
+  # Decommission Job (Task 6.1)
+  #
+  # Runs independently when triggered with run_decommission=true.
+  # Verifies target region health before deleting source resources.
+  # Requirements: 8.1, 8.2, 8.3
+  # ═══════════════════════════════════════════════════════════════════════════
+  decommission:
+    if: inputs.run_decommission == true
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Login to Azure
+        uses: azure/login@v2
+        with:
+          creds: ${{ secrets.AZURE_CREDENTIALS }}
+
+      - name: Get target frontend FQDN
+        id: target-fqdn
+        run: |
+          FRONTEND_FQDN=$(az containerapp show \
+            --resource-group ${{ inputs.target_resource_group }} \
+            --name ${{ env.PROJECT_NAME }}-prod-frontend \
+            --query "properties.configuration.ingress.fqdn" -o tsv)
+          echo "frontend_fqdn=$FRONTEND_FQDN" >> "$GITHUB_OUTPUT"
+          echo "Target frontend FQDN: $FRONTEND_FQDN"
+
+      - name: Health check - verify target region is serving traffic
+        run: |
+          FRONTEND_FQDN="${{ steps.target-fqdn.outputs.frontend_fqdn }}"
+          echo "Running health check against target region before decommission..."
+          echo "URL: https://${FRONTEND_FQDN}/api/health"
+
+          STATUS=$(curl -s -o /dev/null -w "%{http_code}" --max-time 30 "https://${FRONTEND_FQDN}/api/health")
+          if [ "$STATUS" -lt 200 ] || [ "$STATUS" -ge 300 ]; then
+            echo "::error::Target region health check FAILED (HTTP ${STATUS}). Aborting decommission."
+            echo "## ❌ Decommission Aborted" >> $GITHUB_STEP_SUMMARY
+            echo "Target region health check failed with HTTP ${STATUS}." >> $GITHUB_STEP_SUMMARY
+            echo "The source region will NOT be deleted until the target is confirmed healthy." >> $GITHUB_STEP_SUMMARY
+            exit 1
+          fi
+          echo "✓ Target region health check passed (HTTP ${STATUS})"
+
+      - name: Decommission source region
+        run: |
+          chmod +x scripts/decommission-source.sh
+          ./scripts/decommission-source.sh --resource-group ${{ inputs.source_resource_group }}
+
+      - name: Output decommission confirmation
+        run: |
+          cat >> $GITHUB_STEP_SUMMARY <<EOF
+          ## ✅ Source Region Decommission Initiated
+
+          | Detail | Value |
+          |--------|-------|
+          | Source Resource Group | \`${{ inputs.source_resource_group }}\` |
+          | Target Resource Group | \`${{ inputs.target_resource_group }}\` |
+          | Target Health Check | ✅ Passed |
+          | Deletion Status | Initiated (async) |
+
+          The source resource group deletion is running asynchronously.
+          Use \`az group show --name ${{ inputs.source_resource_group }}\` to check deletion status.
+
+          All traffic is being served by the target region (\`${{ inputs.target_resource_group }}\`).
+          EOF
