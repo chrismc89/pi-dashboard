@@ -27,7 +27,7 @@ on:
       target_location:
         description: 'Target Azure region'
         required: true
-        default: 'eastus'
+        default: 'eastus2'
         type: string
       run_decommission:
         description: 'Run decommission of source region (only after 48h post-migration)'
@@ -65,6 +65,7 @@ jobs:
             --parameters \
               environmentName=prod \
               projectName=${{ env.PROJECT_NAME }} \
+              useDefaultImage=true \
               dbAdminPassword=${{ secrets.DB_ADMIN_PASSWORD }} \
               uploadApiKey=${{ secrets.UPLOAD_API_KEY }} \
               entraClientId=${{ vars.ENTRA_CLIENT_ID }} \
@@ -78,6 +79,7 @@ jobs:
             --parameters \
               environmentName=prod \
               projectName=${{ env.PROJECT_NAME }} \
+              useDefaultImage=true \
               dbAdminPassword=${{ secrets.DB_ADMIN_PASSWORD }} \
               uploadApiKey=${{ secrets.UPLOAD_API_KEY }} \
               entraClientId=${{ vars.ENTRA_CLIENT_ID }} \
