@@ -91,13 +91,13 @@ jobs:
         run: |
           SOURCE_DB_FQDN=$(az postgres flexible-server list \
             --resource-group ${{ inputs.source_resource_group }} \
-            --query "[0].fullyQualifiedDomainName" -o tsv)
+            --query "[0].fullyQualifiedDomainName" -o tsv 2>/dev/null || echo "")
           echo "source_db_fqdn=$SOURCE_DB_FQDN" >> "$GITHUB_OUTPUT"
           echo "Source DB: ${SOURCE_DB_FQDN:-'(none found)'}"
 
           TARGET_DB_FQDN=$(az postgres flexible-server list \
             --resource-group ${{ inputs.target_resource_group }} \
-            --query "[0].fullyQualifiedDomainName" -o tsv)
+            --query "[0].fullyQualifiedDomainName" -o tsv 2>/dev/null || echo "")
           echo "target_db_fqdn=$TARGET_DB_FQDN" >> "$GITHUB_OUTPUT"
           echo "Target DB: ${TARGET_DB_FQDN:-'(none found)'}"
 
