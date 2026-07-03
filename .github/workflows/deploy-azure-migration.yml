@@ -27,7 +27,7 @@ on:
       target_location:
         description: 'Target Azure region'
         required: true
-        default: 'eastus2'
+        default: 'centralus'
         type: string
       run_decommission:
         description: 'Run decommission of source region (only after 48h post-migration)'

@@ -8,8 +8,8 @@ All infrastructure is provisioned via the existing Bicep template. The migration
 
 | Item | Source | Target |
 |------|--------|--------|
-| Resource Group | `rg-pi-dashboard-uat` | `rg-pi-dashboard-prod-eastus2` |
-| Region | `uksouth` | `eastus2` |
+| Resource Group | `rg-pi-dashboard-uat` | `rg-pi-dashboard-prod-centralus` |
+| Region | `uksouth` | `centralus` |
 | Custom Domain | `runwaypoint.app` | `runwaypoint.app` (no change) |
 
 ---
@@ -42,8 +42,8 @@ Before triggering the migration workflow, verify the following:
    | Input | Value |
    |-------|-------|
    | `source_resource_group` | `rg-pi-dashboard-uat` |
-   | `target_resource_group` | `rg-pi-dashboard-prod-eastus2` |
-   | `target_location` | `eastus2` |
+   | `target_resource_group` | `rg-pi-dashboard-prod-centralus` |
+   | `target_location` | `centralus` |
 
 3. Click **Run workflow** to start the migration
 4. Monitor the workflow run. It will:
@@ -73,7 +73,7 @@ After the migration workflow succeeds and you have verified the target environme
    ```
    to:
    ```
-   rg-pi-dashboard-prod-eastus2
+   rg-pi-dashboard-prod-centralus
    ```
 4. Click **Update variable**
 
@@ -86,7 +86,7 @@ After the migration workflow succeeds and you have verified the target environme
    ```
    to:
    ```
-   eastus2
+   centralus
    ```
 3. Click **Update variable**
 
