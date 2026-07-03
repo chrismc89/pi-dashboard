@@ -93,24 +93,45 @@ jobs:
             --resource-group ${{ inputs.source_resource_group }} \
             --query "[0].fullyQualifiedDomainName" -o tsv)
           echo "source_db_fqdn=$SOURCE_DB_FQDN" >> "$GITHUB_OUTPUT"
-          echo "Source DB: $SOURCE_DB_FQDN"
+          echo "Source DB: ${SOURCE_DB_FQDN:-'(none found)'}"
 
           TARGET_DB_FQDN=$(az postgres flexible-server list \
             --resource-group ${{ inputs.target_resource_group }} \
             --query "[0].fullyQualifiedDomainName" -o tsv)
           echo "target_db_fqdn=$TARGET_DB_FQDN" >> "$GITHUB_OUTPUT"
-          echo "Target DB: $TARGET_DB_FQDN"
+          echo "Target DB: ${TARGET_DB_FQDN:-'(none found)'}"
+
+          if [ -z "$SOURCE_DB_FQDN" ]; then
+            echo "skip_db_migration=true" >> "$GITHUB_OUTPUT"
+            echo "::warning::No source database found in ${{ inputs.source_resource_group }}. Skipping database migration."
+          else
+            echo "skip_db_migration=false" >> "$GITHUB_OUTPUT"
+          fi
 
       - name: Run database migration
+        if: steps.get-db-fqdns.outputs.skip_db_migration != 'true'
         env:
           PGPASSWORD: ${{ secrets.DB_ADMIN_PASSWORD }}
         run: |
           chmod +x scripts/migrate-db.sh
+
+          SOURCE_HOST="${{ steps.get-db-fqdns.outputs.source_db_fqdn }}"
+          TARGET_HOST="${{ steps.get-db-fqdns.outputs.target_db_fqdn }}"
+
+          if [ -z "$SOURCE_HOST" ]; then
+            echo "::error::Source database FQDN is empty. Check source resource group."
+            exit 1
+          fi
+          if [ -z "$TARGET_HOST" ]; then
+            echo "::error::Target database FQDN is empty. Check target resource group."
+            exit 1
+          fi
+
           RESULT=$(./scripts/migrate-db.sh \
-            --source-host ${{ steps.get-db-fqdns.outputs.source_db_fqdn }} \
+            --source-host "$SOURCE_HOST" \
             --source-db pidashboard \
             --source-user pidashboardadmin \
-            --target-host ${{ steps.get-db-fqdns.outputs.target_db_fqdn }} \
+            --target-host "$TARGET_HOST" \
             --target-db pidashboard \
             --target-user pidashboardadmin)
           echo "$RESULT"
@@ -195,8 +216,9 @@ jobs:
             --id ${{ vars.ENTRA_CLIENT_ID2 }} \
             --web-redirect-uris \
               "https://${{ steps.get-frontend-fqdn.outputs.frontend_fqdn }}/.auth/login/aad/callback" \
-              "https://runwaypoint.app/.auth/login/aad/callback"
-          echo "✓ Entra ID redirect URIs updated for app ${{ vars.ENTRA_CLIENT_ID2 }}"
+              "https://runwaypoint.app/.auth/login/aad/callback" \
+          && echo "✓ Entra ID redirect URIs updated for app ${{ vars.ENTRA_CLIENT_ID2 }}" \
+          || echo "::warning::Failed to update Entra ID redirect URIs. Update manually: az ad app update --id ${{ vars.ENTRA_CLIENT_ID2 }} --web-redirect-uris https://${{ steps.get-frontend-fqdn.outputs.frontend_fqdn }}/.auth/login/aad/callback https://runwaypoint.app/.auth/login/aad/callback"
 
       # ─── Health Check & Verification (Task 3.6) ──────────────────────────
       - name: Wait for container apps to be ready
