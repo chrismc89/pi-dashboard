@@ -61,10 +61,16 @@ jobs:
       # ─── Step 1: Deploy Infrastructure (creates ACR, DB, Container Apps) ──
       - name: Ensure resource group exists
         run: |
-          az group create \
-            --name ${{ vars.AZURE_RESOURCE_GROUP || 'rg-pi-dashboard-prod-centralus' }} \
-            --location ${{ vars.AZURE_LOCATION || 'centralus' }} \
-            --tags Project=${{ env.PROJECT_NAME }} Environment=${{ env.ENVIRONMENT_NAME }}
+          RG_NAME="${{ vars.AZURE_RESOURCE_GROUP || 'rg-pi-dashboard-prod-centralus' }}"
+          # Only create if it doesn't already exist — avoids location conflict on existing groups
+          if ! az group show --name "$RG_NAME" &>/dev/null; then
+            az group create \
+              --name "$RG_NAME" \
+              --location centralus \
+              --tags Project=${{ env.PROJECT_NAME }} Environment=${{ env.ENVIRONMENT_NAME }}
+          else
+            echo "Resource group $RG_NAME already exists — skipping create"
+          fi
 
       - name: Deploy Bicep template
         run: |
