@@ -144,10 +144,19 @@ jobs:
 
       - name: Update frontend container app
         run: |
+          RG="${{ vars.AZURE_RESOURCE_GROUP || 'rg-pi-dashboard-prod-centralus' }}"
+
+          # Get the backend internal FQDN to set as BACKEND_URL at runtime
+          BACKEND_FQDN=$(az containerapp show \
+            --resource-group "$RG" \
+            --name pi-dashboard-prod-backend \
+            --query "properties.configuration.ingress.fqdn" -o tsv)
+
           az containerapp update \
-            --resource-group ${{ vars.AZURE_RESOURCE_GROUP || 'rg-pi-dashboard-prod-centralus' }} \
+            --resource-group "$RG" \
             --name pi-dashboard-prod-frontend \
             --image ${{ steps.get-acr.outputs.login_server }}/pi-dashboard-frontend:${{ env.IMAGE_TAG }} \
+            --set-env-vars "BACKEND_URL=https://${BACKEND_FQDN}" \
             --output none
 
       # ─── Step 4: Run database migrations ───────────────────────────────────
