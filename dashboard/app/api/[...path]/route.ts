@@ -74,9 +74,11 @@ async function proxy(request: NextRequest, params: { path: string[] }) {
     if (request.method !== "GET" && request.method !== "HEAD") {
       const contentType = request.headers.get("content-type") || "";
       if (contentType.includes("multipart/form-data")) {
-        // For file uploads, pass the raw body and KEEP the content-type
-        // header (it contains the boundary marker needed by the backend)
-        fetchOptions.body = await request.arrayBuffer();
+        // Stream the raw body directly — preserves the multipart boundary in
+        // the content-type header without buffering the entire file into memory.
+        fetchOptions.body = request.body as ReadableStream;
+        // @ts-expect-error duplex is required for streaming bodies in Node fetch
+        fetchOptions.duplex = "half";
       } else {
         fetchOptions.body = await request.text();
       }
