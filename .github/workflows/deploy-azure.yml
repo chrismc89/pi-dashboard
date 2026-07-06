@@ -9,12 +9,11 @@
 #     {"clientId":"...","clientSecret":"...","subscriptionId":"...","tenantId":"..."}
 #   DB_ADMIN_PASSWORD       — PostgreSQL admin password
 #   UPLOAD_API_KEY          — Backend upload endpoint auth key
-#   ANTHROPIC_API_KEY       — (Optional) For AI sync parsing
 #
 # Variables needed (set in repo Settings → Variables → Actions):
-#   AZURE_RESOURCE_GROUP    — Target resource group (e.g. rg-pi-dashboard-uat)
-#   AZURE_LOCATION          — Azure region (e.g. uksouth)
-#   ENVIRONMENT_NAME        — Environment name (e.g. uat)
+#   AZURE_RESOURCE_GROUP    — Target resource group (e.g. rg-pi-dashboard-prod)
+#   AZURE_LOCATION          — Azure region (e.g. centralus)
+#   ENVIRONMENT_NAME        — Environment name (e.g. prod)
 # ─────────────────────────────────────────────────────────────────────────────
 
 name: Deploy to Azure
@@ -39,7 +38,7 @@ on:
 
 env:
   PROJECT_NAME: pi-dashboard
-  ENVIRONMENT_NAME: ${{ github.event.inputs.environment || vars.ENVIRONMENT_NAME || 'uat' }}
+  ENVIRONMENT_NAME: ${{ github.event.inputs.environment || vars.ENVIRONMENT_NAME || 'prod' }}
   IMAGE_TAG: ${{ github.event.inputs.image_tag || github.sha }}
 
 jobs:
@@ -78,7 +77,7 @@ jobs:
               useDefaultImage=true \
               dbAdminPassword='${{ secrets.DB_ADMIN_PASSWORD }}' \
               uploadApiKey='${{ secrets.UPLOAD_API_KEY }}' \
-              entraClientId='${{ vars.ENTRA_CLIENT_ID2 }}' \
+              entraClientId='${{ vars.ENTRA_CLIENT_ID }}' \
               entraTenantId='${{ vars.ENTRA_TENANT_ID }}' \
               corsOrigins='https://runwaypoint.app' \
             --query "properties.outputs" \
