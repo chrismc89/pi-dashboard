@@ -62,14 +62,14 @@ jobs:
       - name: Ensure resource group exists
         run: |
           az group create \
-            --name ${{ vars.AZURE_RESOURCE_GROUP || format('rg-{0}-{1}', env.PROJECT_NAME, env.ENVIRONMENT_NAME) }} \
+            --name ${{ vars.AZURE_RESOURCE_GROUP || 'rg-pi-dashboard-prod-centralus' }} \
             --location ${{ vars.AZURE_LOCATION || 'centralus' }} \
             --tags Project=${{ env.PROJECT_NAME }} Environment=${{ env.ENVIRONMENT_NAME }}
 
       - name: Deploy Bicep template
         run: |
           az deployment group create \
-            --resource-group ${{ vars.AZURE_RESOURCE_GROUP || format('rg-{0}-{1}', env.PROJECT_NAME, env.ENVIRONMENT_NAME) }} \
+            --resource-group ${{ vars.AZURE_RESOURCE_GROUP || 'rg-pi-dashboard-prod-centralus' }} \
             --template-file infra/azure/main.bicep \
             --parameters \
               environmentName=${{ env.ENVIRONMENT_NAME }} \
@@ -87,7 +87,7 @@ jobs:
       - name: Get ACR login server
         id: get-acr
         run: |
-          ACR_NAME=$(echo "${{ env.PROJECT_NAME }}${{ env.ENV_NAME_LOWER }}acr" | tr -d '-')
+          ACR_NAME=$(echo "pidashboardprodacr")
           LOGIN_SERVER=$(az acr show --name "$ACR_NAME" --query loginServer -o tsv)
           echo "login_server=$LOGIN_SERVER" >> "$GITHUB_OUTPUT"
           echo "acr_name=$ACR_NAME" >> "$GITHUB_OUTPUT"
@@ -111,8 +111,8 @@ jobs:
         run: |
           # Get the backend internal FQDN (created by Bicep in step 1)
           BACKEND_FQDN=$(az containerapp show \
-            --resource-group ${{ vars.AZURE_RESOURCE_GROUP || format('rg-{0}-{1}', env.PROJECT_NAME, env.ENVIRONMENT_NAME) }} \
-            --name ${{ env.PROJECT_NAME }}-${{ env.ENV_NAME_LOWER }}-backend \
+            --resource-group ${{ vars.AZURE_RESOURCE_GROUP || 'rg-pi-dashboard-prod-centralus' }} \
+            --name pi-dashboard-prod-backend \
             --query "properties.configuration.ingress.fqdn" -o tsv 2>/dev/null || echo "")
 
           BACKEND_URL="https://${BACKEND_FQDN}"
@@ -131,16 +131,16 @@ jobs:
       - name: Update backend container app
         run: |
           az containerapp update \
-            --resource-group ${{ vars.AZURE_RESOURCE_GROUP || format('rg-{0}-{1}', env.PROJECT_NAME, env.ENVIRONMENT_NAME) }} \
-            --name ${{ env.PROJECT_NAME }}-${{ env.ENV_NAME_LOWER }}-backend \
+            --resource-group ${{ vars.AZURE_RESOURCE_GROUP || 'rg-pi-dashboard-prod-centralus' }} \
+            --name pi-dashboard-prod-backend \
             --image ${{ steps.get-acr.outputs.login_server }}/pi-dashboard-backend:${{ env.IMAGE_TAG }} \
             --output none
 
       - name: Update frontend container app
         run: |
           az containerapp update \
-            --resource-group ${{ vars.AZURE_RESOURCE_GROUP || format('rg-{0}-{1}', env.PROJECT_NAME, env.ENVIRONMENT_NAME) }} \
-            --name ${{ env.PROJECT_NAME }}-${{ env.ENV_NAME_LOWER }}-frontend \
+            --resource-group ${{ vars.AZURE_RESOURCE_GROUP || 'rg-pi-dashboard-prod-centralus' }} \
+            --name pi-dashboard-prod-frontend \
             --image ${{ steps.get-acr.outputs.login_server }}/pi-dashboard-frontend:${{ env.IMAGE_TAG }} \
             --output none
 
@@ -152,8 +152,8 @@ jobs:
 
           # Get backend FQDN
           BACKEND_FQDN=$(az containerapp show \
-            --resource-group ${{ vars.AZURE_RESOURCE_GROUP || format('rg-{0}-{1}', env.PROJECT_NAME, env.ENVIRONMENT_NAME) }} \
-            --name ${{ env.PROJECT_NAME }}-${{ env.ENV_NAME_LOWER }}-backend \
+            --resource-group ${{ vars.AZURE_RESOURCE_GROUP || 'rg-pi-dashboard-prod-centralus' }} \
+            --name pi-dashboard-prod-backend \
             --query "properties.configuration.ingress.fqdn" -o tsv)
 
           # Hit health endpoint to trigger app startup (which runs create_all)
@@ -161,14 +161,14 @@ jobs:
 
           # Run migrations via exec with workaround for non-TTY environments
           az containerapp exec \
-            --resource-group ${{ vars.AZURE_RESOURCE_GROUP || format('rg-{0}-{1}', env.PROJECT_NAME, env.ENVIRONMENT_NAME) }} \
-            --name ${{ env.PROJECT_NAME }}-${{ env.ENV_NAME_LOWER }}-backend \
+            --resource-group ${{ vars.AZURE_RESOURCE_GROUP || 'rg-pi-dashboard-prod-centralus' }} \
+            --name pi-dashboard-prod-backend \
             --command "python -c \"from app.models import create_all; create_all()\"" \
             2>/dev/null || echo "Schema creation via exec failed (TTY issue) — tables created on app startup"
 
           az containerapp exec \
-            --resource-group ${{ vars.AZURE_RESOURCE_GROUP || format('rg-{0}-{1}', env.PROJECT_NAME, env.ENVIRONMENT_NAME) }} \
-            --name ${{ env.PROJECT_NAME }}-${{ env.ENV_NAME_LOWER }}-backend \
+            --resource-group ${{ vars.AZURE_RESOURCE_GROUP || 'rg-pi-dashboard-prod-centralus' }} \
+            --name pi-dashboard-prod-backend \
             --command "python -m app.migrations.add_roadmap_dates" \
             2>/dev/null || echo "Roadmap dates migration via exec failed (TTY issue) — will run on next seed"
 
@@ -176,8 +176,8 @@ jobs:
       - name: Get deployment URLs
         run: |
           FRONTEND_FQDN=$(az containerapp show \
-            --resource-group ${{ vars.AZURE_RESOURCE_GROUP || format('rg-{0}-{1}', env.PROJECT_NAME, env.ENVIRONMENT_NAME) }} \
-            --name ${{ env.PROJECT_NAME }}-${{ env.ENV_NAME_LOWER }}-frontend \
+            --resource-group ${{ vars.AZURE_RESOURCE_GROUP || 'rg-pi-dashboard-prod-centralus' }} \
+            --name pi-dashboard-prod-frontend \
             --query "properties.configuration.ingress.fqdn" -o tsv)
 
           echo "## Deployment Complete :rocket:" >> "$GITHUB_STEP_SUMMARY"
