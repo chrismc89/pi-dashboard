@@ -64,7 +64,7 @@ jobs:
         run: |
           az group create \
             --name ${{ vars.AZURE_RESOURCE_GROUP || format('rg-{0}-{1}', env.PROJECT_NAME, env.ENVIRONMENT_NAME) }} \
-            --location ${{ vars.AZURE_LOCATION || 'uksouth' }} \
+            --location ${{ vars.AZURE_LOCATION || 'centralus' }} \
             --tags Project=${{ env.PROJECT_NAME }} Environment=${{ env.ENVIRONMENT_NAME }}
 
       - name: Deploy Bicep template
