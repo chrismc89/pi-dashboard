@@ -47,7 +47,7 @@ while [[ $# -gt 0 ]]; do
 done
 
 ENVIRONMENT_NAME="${ENVIRONMENT_NAME:-uat}"
-AZURE_LOCATION="${AZURE_LOCATION:-uksouth}"
+AZURE_LOCATION="${AZURE_LOCATION:-centralus}"
 IMAGE_TAG="${IMAGE_TAG:-latest}"
 RESOURCE_GROUP="rg-${PROJECT_NAME}-${ENVIRONMENT_NAME}"
 ACR_NAME=$(echo "${PROJECT_NAME}${ENVIRONMENT_NAME}acr" | tr -d '-')
@@ -118,7 +118,6 @@ DEPLOY_OUTPUT=$(az deployment group create \
     imageTag="$IMAGE_TAG" \
     dbAdminPassword="$DB_ADMIN_PASSWORD" \
     uploadApiKey="$UPLOAD_API_KEY" \
-    anthropicApiKey="${ANTHROPIC_API_KEY:-}" \
   --query "properties.outputs" \
   --output json)
 

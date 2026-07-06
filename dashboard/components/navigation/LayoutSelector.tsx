@@ -22,8 +22,8 @@ export default function LayoutSelector() {
     return (
       <CommandCenterTopNav
         currentPath={pathname}
-        userName="Alex Morgan"
-        userInitials="AM"
+        userName="Christopher McCourt"
+        userInitials="CM"
       />
     );
   }

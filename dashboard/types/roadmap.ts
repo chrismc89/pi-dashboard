@@ -57,7 +57,7 @@ export interface FeatureItem {
   lodestar_static: string | null;
   generated_at: string | null;
   /** Phase 2: prompt template version used to generate lodestar_static (e.g. 'v1.0'). */
-  lodestar_prompt_version: string | null;
+  lodestar_prompt_version?: string | null;
 }
 
 /**

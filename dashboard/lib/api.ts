@@ -61,6 +61,7 @@ async function fetchJSON(path: string) {
 }
 
 export const api = {
+  getOverview: () => fetchJSON("/api/overview"),
   getPIs: () => fetchJSON("/api/pis"),
   getFeatures: () => fetchJSON("/api/features"),
   getFindings: () => fetchJSON("/api/findings"),

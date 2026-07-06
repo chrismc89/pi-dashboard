@@ -1,70 +1,78 @@
-/* Northline brand tokens — Inter loaded via next/font in layout.tsx */
+/* ═══════════════════════════════════════════════════════════════════
+   Northline design tokens — Branding Spec v1.1
+   Navy #0B2A4A · Gold #E8B547 · Lodestar green sub-brand
+   Legacy --color-* names are preserved and remapped so every page
+   picks up the rebrand without per-page changes.
+   Inter loaded via next/font in layout.tsx.
+   ═══════════════════════════════════════════════════════════════════ */
 @import "tailwindcss";
 
 @theme {
-  /* Brand */
-  --color-brand-deep-indigo:   #202670;
-  --color-brand-indigo:        #4C4088;
-  --color-brand-sky-blue:      #1D6EFF;
-  --color-brand-teal:          #0F6038;
-  --color-brand-amber:         #F5A623;
-  --color-brand-coral:         #E85D46;
-  --color-brand-slate:         #847488;
-  --color-brand-stone:         #F2F4F6;
+  /* Brand — Northline */
+  --color-brand-navy:      #0B2A4A;
+  --color-brand-gold:      #E8B547;
+  --color-brand-deep-indigo: #0B2A4A; /* legacy alias → navy-900 */
+  --color-brand-indigo:      #143C66; /* legacy alias → navy-700 */
+  --color-brand-sky-blue:    #1D4ED8;
+  --color-brand-teal:        #15803D;
+  --color-brand-amber:       #B45309;
+  --color-brand-coral:       #B91C1C;
+  --color-brand-slate:       #64748B;
+  --color-brand-stone:       #F6F8FB;
 
   /* Interactive */
-  --color-interactive-primary:        #4C4088;
-  --color-interactive-primary-hover:  #3A3170;
-  --color-interactive-primary-active: #2D2659;
-  --color-interactive-secondary:      #1D6EFF;
+  --color-interactive-primary:        #143C66;
+  --color-interactive-primary-hover:  #0E3459;
+  --color-interactive-primary-active: #0B2A4A;
+  --color-interactive-secondary:      #E8B547;
 
-  /* Status */
-  --color-status-success: #0F6038;
-  --color-status-warning: #F5A623;
-  --color-status-danger:  #E85D46;
-  --color-status-info:    #1D6EFF;
-  --color-status-neutral: #847488;
+  /* Status (RAG) */
+  --color-status-success: #15803D;
+  --color-status-warning: #B45309;
+  --color-status-danger:  #B91C1C;
+  --color-status-info:    #1D4ED8;
+  --color-status-neutral: #64748B;
 
   /* Status fills */
-  --color-fill-success: #E3F2EB;
-  --color-fill-warning: #FEF5E4;
-  --color-fill-danger:  #FCECEA;
-  --color-fill-info:    #E8EFFE;
-  --color-fill-neutral: #F2F4F6;
+  --color-fill-success: #DCFCE7;
+  --color-fill-warning: #FEF3C7;
+  --color-fill-danger:  #FEE2E2;
+  --color-fill-info:    #DBEAFE;
+  --color-fill-neutral: #F1F5F9;
 
   /* Navigation */
-  --color-nav-bg:          #202670;
+  --color-nav-bg:          #0B2A4A;
   --color-nav-text:        #FFFFFF;
-  --color-nav-text-muted:  rgba(255, 255, 255, 0.65);
-  --color-nav-active-bg:   #4C4088;
+  --color-nav-text-muted:  rgba(255, 255, 255, 0.5);
+  --color-nav-active-bg:   rgba(255, 255, 255, 0.1);
   --color-nav-active-text: #FFFFFF;
 
   /* Surfaces */
-  --color-surface-page:    #F2F4F6;
+  --color-surface-page:    #F6F8FB;
   --color-surface-card:    #FFFFFF;
-  --color-surface-overlay: rgba(14, 14, 26, 0.5);
+  --color-surface-overlay: rgba(11, 42, 74, 0.5);
 
   /* Text */
-  --color-text-primary:   #0E0E1A;
-  --color-text-secondary: #847488;
-  --color-text-tertiary:  #B0AAB8;
+  --color-text-primary:   #0F172A;
+  --color-text-secondary: #64748B;
+  --color-text-tertiary:  #94A3B8;
   --color-text-inverse:   #FFFFFF;
-  --color-text-link:      #4C4088;
+  --color-text-link:      #143C66;
 
   /* Borders */
-  --color-border-default: rgba(14, 14, 26, 0.12);
-  --color-border-strong:  rgba(14, 14, 26, 0.24);
-  --color-border-focus:   #4C4088;
+  --color-border-default: #E2E8F0;
+  --color-border-strong:  #CBD5E1;
+  --color-border-focus:   #1A4D82;
 
   /* Typography */
   --font-family-base: 'Inter', system-ui, sans-serif;
 
-  --font-size-h1:      2rem;      /* 32px */
-  --font-size-h2:      1.25rem;   /* 20px */
-  --font-size-h3:      1rem;      /* 16px */
-  --font-size-body:    0.875rem;  /* 14px */
-  --font-size-label:   0.75rem;   /* 12px */
-  --font-size-caption: 0.75rem;   /* 12px */
+  --font-size-h1:      2rem;
+  --font-size-h2:      1.25rem;
+  --font-size-h3:      1rem;
+  --font-size-body:    0.875rem;
+  --font-size-label:   0.75rem;
+  --font-size-caption: 0.75rem;
 
   --font-weight-bold:   700;
   --font-weight-semi:   600;
@@ -88,82 +96,118 @@
   --space-16: 64px;
 
   /* Radius */
-  --radius-sm:   4px;
-  --radius-md:   8px;
-  --radius-lg:   12px;
+  --radius-sm:   8px;
+  --radius-md:   10px;
+  --radius-lg:   14px;
   --radius-xl:   16px;
   --radius-pill: 999px;
 
   /* Shadows */
-  --shadow-card:    0 1px 3px rgba(14, 14, 26, 0.08), 0 1px 2px rgba(14, 14, 26, 0.06);
-  --shadow-drawer:  -4px 0 24px rgba(14, 14, 26, 0.12);
-  --shadow-tooltip: 0 4px 12px rgba(14, 14, 26, 0.15);
+  --shadow-card:    0 1px 2px rgba(15, 23, 42, 0.04), 0 1px 3px rgba(15, 23, 42, 0.06);
+  --shadow-drawer:  -4px 0 24px rgba(11, 42, 74, 0.12);
+  --shadow-tooltip: 0 4px 12px rgba(11, 42, 74, 0.15);
 }
 
 :root {
-  /* Brand */
-  --color-brand-deep-indigo:   #202670;
-  --color-brand-indigo:        #4C4088;
-  --color-brand-sky-blue:      #1D6EFF;
-  --color-brand-teal:          #0F6038;
-  --color-brand-amber:         #F5A623;
-  --color-brand-coral:         #E85D46;
-  --color-brand-slate:         #847488;
-  --color-brand-stone:         #F2F4F6;
+  /* ── Northline core ramp ──────────────────────────────────────── */
+  --navy-900: #0B2A4A;
+  --navy-800: #0E3459;
+  --navy-700: #143C66;
+  --navy-600: #1A4D82;
+  --navy-100: #D6E4F0;
+  --navy-50:  #EEF3F9;
+  --gold:       #E8B547;
+  --gold-hover: #F0C264;
+  --gold-soft:  #FBEFD2;
 
-  /* Interactive */
-  --color-interactive-primary:        var(--color-brand-indigo);
-  --color-interactive-primary-hover:  #3A3170;
-  --color-interactive-primary-active: #2D2659;
-  --color-interactive-secondary:      var(--color-brand-sky-blue);
+  /* ── Functional palette ───────────────────────────────────────── */
+  --ink:        #0F172A;
+  --ink-2:      #334155;
+  --ink-3:      #64748B;
+  --line:       #E2E8F0;
+  --line-light: #F1F5F9;
+  --bg:         #F6F8FB;
+  --card:       #FFFFFF;
 
-  /* Status */
-  --color-status-success:     var(--color-brand-teal);
-  --color-status-warning:     var(--color-brand-amber);
-  --color-status-danger:      var(--color-brand-coral);
-  --color-status-info:        var(--color-brand-sky-blue);
-  --color-status-neutral:     var(--color-brand-slate);
+  /* ── Lodestar AI sub-brand ────────────────────────────────────── */
+  --lodestar:     #22C55E;
+  --lodestar-dim: rgba(34, 197, 94, 0.65);
+  --lodestar-bg:  rgba(34, 197, 94, 0.08);
 
-  /* Status fills */
-  --color-fill-success:  #E3F2EB;
-  --color-fill-warning:  #FEF5E4;
-  --color-fill-danger:   #FCECEA;
-  --color-fill-info:     #E8EFFE;
-  --color-fill-neutral:  #F2F4F6;
+  /* ── RAG status ───────────────────────────────────────────────── */
+  --success:    #15803D;
+  --success-bg: #DCFCE7;
+  --warning:    #B45309;
+  --warning-bg: #FEF3C7;
+  --danger:     #B91C1C;
+  --danger-bg:  #FEE2E2;
+  --info:       #1D4ED8;
+  --info-bg:    #DBEAFE;
+  --purple:     #6D28D9;
+  --purple-bg:  #EDE9FE;
 
-  /* Navigation */
-  --color-nav-bg:          var(--color-brand-deep-indigo);
+  /* ── Northline layout tokens ──────────────────────────────────── */
+  --radius:    14px;
+  --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.04), 0 1px 3px rgba(15, 23, 42, 0.06);
+  --shadow-md: 0 6px 16px rgba(11, 42, 74, 0.08), 0 2px 4px rgba(11, 42, 74, 0.06);
+  --shadow-lg: 0 20px 40px rgba(11, 42, 74, 0.12), 0 4px 10px rgba(11, 42, 74, 0.06);
+
+  /* ── Legacy names → Northline values (app-wide rebrand) ───────── */
+  --color-brand-deep-indigo: var(--navy-900);
+  --color-brand-indigo:      var(--navy-700);
+  --color-brand-sky-blue:    var(--info);
+  --color-brand-teal:        var(--success);
+  --color-brand-amber:       var(--warning);
+  --color-brand-coral:       var(--danger);
+  --color-brand-slate:       var(--ink-3);
+  --color-brand-stone:       var(--bg);
+
+  --color-interactive-primary:        var(--navy-700);
+  --color-interactive-primary-hover:  var(--navy-800);
+  --color-interactive-primary-active: var(--navy-900);
+  --color-interactive-secondary:      var(--gold);
+
+  --color-status-success: var(--success);
+  --color-status-warning: var(--warning);
+  --color-status-danger:  var(--danger);
+  --color-status-info:    var(--info);
+  --color-status-neutral: var(--ink-3);
+
+  --color-fill-success: var(--success-bg);
+  --color-fill-warning: var(--warning-bg);
+  --color-fill-danger:  var(--danger-bg);
+  --color-fill-info:    var(--info-bg);
+  --color-fill-neutral: var(--line-light);
+
+  --color-nav-bg:          var(--navy-900);
   --color-nav-text:        #FFFFFF;
-  --color-nav-text-muted:  rgba(255, 255, 255, 0.65);
-  --color-nav-active-bg:   var(--color-brand-indigo);
+  --color-nav-text-muted:  rgba(255, 255, 255, 0.5);
+  --color-nav-active-bg:   rgba(255, 255, 255, 0.1);
   --color-nav-active-text: #FFFFFF;
 
-  /* Surfaces */
-  --color-surface-page:    #F2F4F6;
-  --color-surface-card:    #FFFFFF;
-  --color-surface-overlay: rgba(14, 14, 26, 0.5);
+  --color-surface-page:    var(--bg);
+  --color-surface-card:    var(--card);
+  --color-surface-overlay: rgba(11, 42, 74, 0.5);
 
-  /* Text */
-  --color-text-primary:   #0E0E1A;
-  --color-text-secondary: #847488;
-  --color-text-tertiary:  #B0AAB8;
+  --color-text-primary:   var(--ink);
+  --color-text-secondary: var(--ink-3);
+  --color-text-tertiary:  #94A3B8;
   --color-text-inverse:   #FFFFFF;
-  --color-text-link:      var(--color-brand-indigo);
+  --color-text-link:      var(--navy-700);
 
-  /* Borders */
-  --color-border-default:  rgba(14, 14, 26, 0.12);
-  --color-border-strong:   rgba(14, 14, 26, 0.24);
-  --color-border-focus:    var(--color-brand-indigo);
+  --color-border-default: var(--line);
+  --color-border-strong:  #CBD5E1;
+  --color-border-focus:   var(--navy-600);
 
   /* Typography */
   --font-family-base: 'Inter', system-ui, sans-serif;
 
-  --font-size-h1:      2rem;      /* 32px */
-  --font-size-h2:      1.25rem;   /* 20px */
-  --font-size-h3:      1rem;      /* 16px */
-  --font-size-body:    0.875rem;  /* 14px */
-  --font-size-label:   0.75rem;   /* 12px */
-  --font-size-caption: 0.75rem;   /* 12px */
+  --font-size-h1:      2rem;
+  --font-size-h2:      1.25rem;
+  --font-size-h3:      1rem;
+  --font-size-body:    0.875rem;
+  --font-size-label:   0.75rem;
+  --font-size-caption: 0.75rem;
 
   --font-weight-bold:   700;
   --font-weight-semi:   600;
@@ -187,22 +231,22 @@
   --space-16: 64px;
 
   /* Radius */
-  --radius-sm:   4px;
-  --radius-md:   8px;
-  --radius-lg:   12px;
+  --radius-sm:   8px;
+  --radius-md:   10px;
+  --radius-lg:   14px;
   --radius-xl:   16px;
   --radius-pill: 999px;
   --radius-full: 9999px;
 
   /* Shadows */
-  --shadow-card:    0 1px 3px rgba(14, 14, 26, 0.08), 0 1px 2px rgba(14, 14, 26, 0.06);
-  --shadow-drawer:  -4px 0 24px rgba(14, 14, 26, 0.12);
-  --shadow-tooltip: 0 4px 12px rgba(14, 14, 26, 0.15);
+  --shadow-card:    var(--shadow-sm);
+  --shadow-drawer:  -4px 0 24px rgba(11, 42, 74, 0.12);
+  --shadow-tooltip: 0 4px 12px rgba(11, 42, 74, 0.15);
 
-  /* ── Font families ─────────────────────────────────────────────── */
-  --font-display:        var(--font-family-base);
-  --font-body:           var(--font-family-base);
-  --font-mono:           ui-monospace, "SF Mono", "Consolas", "Fira Mono", monospace;
+  /* Font families */
+  --font-display: var(--font-family-base);
+  --font-body:    var(--font-family-base);
+  --font-mono:    ui-monospace, "SF Mono", "Consolas", "Fira Mono", monospace;
 }
 
 *, *::before, *::after {
@@ -217,6 +261,7 @@ html {
   font-family: var(--font-family-base);
   font-size: var(--font-size-body);
   line-height: var(--line-height-normal);
+  font-feature-settings: 'cv11', 'ss01';
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
@@ -237,6 +282,7 @@ h1 {
   font-weight: var(--font-weight-bold);
   color: var(--color-text-primary);
   line-height: var(--line-height-tight);
+  letter-spacing: -0.02em;
 }
 
 h2 {
@@ -244,6 +290,7 @@ h2 {
   font-weight: var(--font-weight-semi);
   color: var(--color-text-primary);
   line-height: var(--line-height-snug);
+  letter-spacing: -0.015em;
 }
 
 h3 {
@@ -277,19 +324,22 @@ p {
 /* ── Cards & panels ──────────────────────────────────────────── */
 .panel {
   background: var(--color-surface-card);
-  border: 0.5px solid var(--color-border-default);
-  border-radius: var(--radius-md);
+  border: 1px solid var(--color-border-default);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-card);
 }
 
 .card {
   background: var(--color-surface-card);
-  border: 0.5px solid var(--color-border-default);
-  border-radius: var(--radius-md);
-  transition: border-color 0.15s;
+  border: 1px solid var(--color-border-default);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-card);
+  transition: border-color 0.15s, box-shadow 0.15s;
 }
 
 .card:hover {
   border-color: var(--color-border-strong);
+  box-shadow: var(--shadow-md);
 }
 
 /* ── Badges ──────────────────────────────────────────────────── */
@@ -299,7 +349,7 @@ p {
   padding: 2px 10px;
   border-radius: var(--radius-pill);
   font-size: var(--font-size-label);
-  font-weight: var(--font-weight-medium);
+  font-weight: var(--font-weight-semi);
 }
 
 /* ── Buttons ─────────────────────────────────────────────────── */
@@ -308,7 +358,7 @@ button, .btn {
   font-size: var(--font-size-body);
   font-weight: var(--font-weight-medium);
   cursor: pointer;
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-sm);
 }
 
 /* ── Tabular numerals for data ───────────────────────────────── */
@@ -327,13 +377,13 @@ button, .btn {
   position: absolute;
   top: -100px;
   left: var(--space-4);
-  background: var(--color-brand-deep-indigo);
+  background: var(--navy-900);
   color: var(--color-text-inverse);
   padding: var(--space-2) var(--space-4);
   border-radius: var(--radius-sm);
   font-size: var(--font-size-body);
   font-weight: var(--font-weight-medium);
-  z-index: 100;
+  z-index: 200;
   transition: top 0.15s;
 }
 
@@ -344,8 +394,8 @@ button, .btn {
 /* ── Scrollbar ───────────────────────────────────────────────── */
 ::-webkit-scrollbar       { width: 6px; height: 6px; }
 ::-webkit-scrollbar-track { background: var(--color-surface-page); }
-::-webkit-scrollbar-thumb { background: var(--color-brand-indigo); border-radius: 3px; opacity: 0.4; }
-::-webkit-scrollbar-thumb:hover { background: var(--color-brand-indigo); opacity: 0.6; }
+::-webkit-scrollbar-thumb { background: var(--navy-600); border-radius: 3px; }
+::-webkit-scrollbar-thumb:hover { background: var(--navy-700); }
 
 /* ── Reduced motion ──────────────────────────────────────────── */
 @media (prefers-reduced-motion: reduce) {
@@ -355,8 +405,7 @@ button, .btn {
   }
 }
 
-
-/* ── Responsive Breakpoints ──────────────────────────────────────── */
+/* ── Responsive Breakpoints ──────────────────────────────────── */
 
 /* Base main-content layout (sidebar + top nav offset) */
 .main-content {
@@ -395,7 +444,6 @@ button, .btn {
   .main-content {
     padding: var(--space-5) var(--space-4) 64px;
   }
-  /* Command Center V2: stack two-column layouts into single column below 1024px */
   .cc-two-col {
     grid-template-columns: 1fr !important;
   }
@@ -453,13 +501,6 @@ button, .btn {
 @media (max-width: 767px) {
   .detail-drawer {
     width: 100%;
-  }
-}
-
-/* Command Center V2: responsive main area padding */
-@media (max-width: 767px) {
-  .cc-main {
-    padding: var(--space-4) var(--space-4) !important;
   }
 }
 

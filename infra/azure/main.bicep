@@ -243,7 +243,7 @@ resource backendApp 'Microsoft.App/containerApps@2024-03-01' = {
       ]
       secrets: [
         {
-          name: 'db-url'
+          name: 'database-url'
           value: dbConnectionString
         }
         ...(uploadApiKey != '' ? [
@@ -265,8 +265,8 @@ resource backendApp 'Microsoft.App/containerApps@2024-03-01' = {
           }
           env: [
             {
-              name: 'DB_URL'
-              secretRef: 'db-url'
+              name: 'DATABASE_URL'
+              secretRef: 'database-url'
             }
             ...(uploadApiKey != '' ? [
               {

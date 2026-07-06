@@ -3,161 +3,136 @@
 import React, { useState, useEffect, useCallback, useRef } from "react";
 
 export interface LodestarBriefingProps {
-  initialNarrative?: string;
-  version?: string;
-  lastUpdated?: string;
-  /** PI identifier for the SSE endpoint */
-  piId?: string;
-  /** Feature key for the SSE endpoint */
-  featureKey?: string;
+  /** PI identifier for the portfolio SSE endpoint */
+  piName: string | null;
+  /** Headline built server-side from PI state, e.g. "PI 26.3 is at risk — 2 critical findings need attention." */
+  headline: string;
+  /** Portion of the headline to render in gold (must be a substring of headline) */
+  headlineAccent?: string;
 }
 
-interface BriefingState {
-  headline: string;
+interface StreamState {
   narrative: string;
   version: string;
-  lastUpdated: string;
-  isLoading: boolean;
+  status: "idle" | "streaming" | "complete" | "error";
   error: string | null;
+  updatedAt: number | null;
 }
 
 /**
- * LodestarBriefing displays the AI-generated narrative briefing panel.
- * It streams content via SSE from the Lodestar endpoint and provides
- * action buttons for SteerCo generation, refresh, and clipboard copy.
- *
- * Validates: Requirements 3.1, 3.2, 3.3, 3.4, 3.5, 3.6, 3.7, 3.8, 3.9, 10.3
+ * Lodestar AI portfolio briefing — the navy hero card.
+ * Streams the PI-level narrative over SSE from /api/pis/{pi}/lodestar,
+ * with Generate SteerCo briefing (print-ready export), Refresh, and Copy.
  */
 export default function LodestarBriefing({
-  initialNarrative = "",
-  version = "1.0",
-  lastUpdated = "",
-  piId = "current",
-  featureKey = "overview",
+  piName,
+  headline,
+  headlineAccent,
 }: LodestarBriefingProps) {
-  const [state, setState] = useState<BriefingState>({
-    headline: "",
-    narrative: initialNarrative,
-    version,
-    lastUpdated,
-    isLoading: !initialNarrative,
+  const [state, setState] = useState<StreamState>({
+    narrative: "",
+    version: "2.0",
+    status: "idle",
     error: null,
+    updatedAt: null,
   });
-
-  const [copySuccess, setCopySuccess] = useState(false);
-  const eventSourceRef = useRef<EventSource | null>(null);
-
-  const sseUrl = featureKey === "overview"
-    ? `/api/pis/${piId}/lodestar`
-    : `/api/pis/${piId}/features/${featureKey}/lodestar`;
+  const [copied, setCopied] = useState(false);
+  const esRef = useRef<EventSource | null>(null);
 
   const startStream = useCallback(() => {
-    // Close any existing connection
-    if (eventSourceRef.current) {
-      eventSourceRef.current.close();
-      eventSourceRef.current = null;
+    if (!piName) return;
+    if (esRef.current) {
+      esRef.current.close();
+      esRef.current = null;
     }
+    setState((s) => ({ ...s, narrative: "", status: "streaming", error: null }));
 
-    setState((prev) => ({
-      ...prev,
-      headline: "",
-      narrative: "",
-      isLoading: true,
-      error: null,
-    }));
-
-    const es = new EventSource(sseUrl);
-    eventSourceRef.current = es;
+    const es = new EventSource(`/api/pis/${encodeURIComponent(piName)}/lodestar`);
+    esRef.current = es;
 
     es.onmessage = (event) => {
       try {
         const data = JSON.parse(event.data);
-        if (data.type === "chunk" && data.text) {
-          setState((prev) => ({
-            ...prev,
-            narrative: prev.narrative + data.text,
-            isLoading: false,
+        if (data.type === "meta" && data.promptVersion) {
+          setState((s) => ({
+            ...s,
+            version: String(data.promptVersion).replace(/^v/i, ""),
           }));
-        } else if (data.type === "meta" && data.promptVersion) {
-          setState((prev) => ({ ...prev, version: data.promptVersion }));
+        } else if (data.type === "chunk") {
+          setState((s) => ({ ...s, narrative: s.narrative + (data.text ?? "") }));
         } else if (data.type === "done") {
           es.close();
-          eventSourceRef.current = null;
-          setState((prev) => ({ ...prev, isLoading: false }));
+          esRef.current = null;
+          setState((s) => ({ ...s, status: "complete", updatedAt: Date.now() }));
         } else if (data.type === "error") {
           es.close();
-          eventSourceRef.current = null;
-          setState((prev) => ({
-            ...prev,
-            isLoading: false,
+          esRef.current = null;
+          setState((s) => ({
+            ...s,
+            status: "error",
             error: data.error ?? "Unable to load briefing.",
           }));
         }
       } catch {
-        setState((prev) => ({
-          ...prev,
-          narrative: prev.narrative + event.data,
-          isLoading: false,
-        }));
+        // Ignore malformed events; the stream will end with done/error.
       }
     };
 
     es.onerror = () => {
       es.close();
-      eventSourceRef.current = null;
-      setState((prev) => ({
-        ...prev,
-        isLoading: false,
-        error: "Unable to load briefing. Please try again.",
-      }));
+      esRef.current = null;
+      setState((s) =>
+        s.status === "complete"
+          ? s
+          : {
+              ...s,
+              status: s.narrative ? "complete" : "error",
+              error: s.narrative ? null : "Unable to load briefing. Try Refresh analysis.",
+              updatedAt: s.narrative ? Date.now() : s.updatedAt,
+            },
+      );
     };
-  }, [sseUrl]);
+  }, [piName]);
 
   useEffect(() => {
-    if (!initialNarrative) {
-      startStream();
-    }
+    startStream();
     return () => {
-      if (eventSourceRef.current) {
-        eventSourceRef.current.close();
-      }
+      esRef.current?.close();
+      esRef.current = null;
     };
-  }, [startStream, initialNarrative]);
+  }, [startStream]);
 
   const handleCopy = async () => {
-    const textToCopy = `${state.headline}\n\n${state.narrative}`;
+    if (!state.narrative) return;
     try {
-      await navigator.clipboard.writeText(textToCopy);
-      setCopySuccess(true);
-      setTimeout(() => setCopySuccess(false), 2000);
+      await navigator.clipboard.writeText(state.narrative);
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 2000);
     } catch {
-      setState((prev) => ({
-        ...prev,
-        error: "Failed to copy — please copy manually.",
-      }));
+      // Clipboard unavailable — nothing else to do.
     }
-  };
-
-  const handleRefresh = () => {
-    startStream();
   };
 
   const handleGenerateSteerCo = () => {
-    const date = new Date().toLocaleDateString(undefined, { year: "numeric", month: "long", day: "numeric" });
-    const narrative = state.narrative || "No briefing generated yet. Click 'Refresh analysis' first.";
+    const date = new Date().toLocaleDateString(undefined, {
+      year: "numeric",
+      month: "long",
+      day: "numeric",
+    });
+    const narrative =
+      state.narrative || "No briefing generated yet. Use Refresh analysis first.";
     const html = `<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="utf-8"/>
   <title>Northline Executive Briefing — ${date}</title>
   <style>
-    body { font-family: 'Segoe UI', Arial, sans-serif; max-width: 720px; margin: 48px auto; color: #0E0E1A; line-height: 1.6; }
-    h1 { font-size: 22px; font-weight: 700; color: #202670; margin-bottom: 4px; }
-    .meta { font-size: 12px; color: #847488; margin-bottom: 32px; }
-    .badge { display: inline-block; background: #4C4088; color: #fff; font-size: 11px; font-weight: 600; padding: 2px 10px; border-radius: 999px; margin-bottom: 8px; }
-    h2 { font-size: 14px; font-weight: 700; color: #202670; margin: 24px 0 6px; text-transform: uppercase; letter-spacing: 0.06em; }
+    body { font-family: 'Segoe UI', Arial, sans-serif; max-width: 720px; margin: 48px auto; color: #0F172A; line-height: 1.6; }
+    h1 { font-size: 22px; font-weight: 700; color: #0B2A4A; margin-bottom: 4px; }
+    .meta { font-size: 12px; color: #64748B; margin-bottom: 32px; }
+    .badge { display: inline-block; background: #0B2A4A; color: #E8B547; font-size: 11px; font-weight: 600; padding: 2px 10px; border-radius: 999px; margin-bottom: 8px; }
     p { font-size: 14px; margin: 0 0 12px; white-space: pre-wrap; }
-    .footer { margin-top: 48px; padding-top: 16px; border-top: 1px solid #e5e7eb; font-size: 11px; color: #847488; }
+    .footer { margin-top: 48px; padding-top: 16px; border-top: 1px solid #E2E8F0; font-size: 11px; color: #64748B; }
     @media print { body { margin: 24px; } }
   </style>
 </head>
@@ -173,292 +148,142 @@ export default function LodestarBriefing({
     const blob = new Blob([html], { type: "text/html" });
     const url = URL.createObjectURL(blob);
     window.open(url, "_blank");
-    setTimeout(() => URL.revokeObjectURL(url), 60000);
+    window.setTimeout(() => URL.revokeObjectURL(url), 60000);
   };
+
+  const timeLabel =
+    state.status === "streaming"
+      ? "Streaming…"
+      : state.updatedAt
+        ? "Updated just now"
+        : "Awaiting analysis";
+
+  // Render headline with the accent span in gold.
+  let headlineNode: React.ReactNode = headline;
+  if (headlineAccent && headline.includes(headlineAccent)) {
+    const idx = headline.indexOf(headlineAccent);
+    headlineNode = (
+      <>
+        {headline.slice(0, idx)}
+        <span className="nl-gold">{headlineAccent}</span>
+        {headline.slice(idx + headlineAccent.length)}
+      </>
+    );
+  }
 
   return (
     <section
+      className="nl-lodestar-card"
+      aria-label="Lodestar AI portfolio briefing"
       data-testid="lodestar-briefing"
-      style={{
-        background: "var(--color-surface-card, #ffffff)",
-        borderRadius: "var(--radius-lg, 12px)",
-        boxShadow: "var(--shadow-card, 0 1px 3px rgba(0,0,0,0.1))",
-        padding: "var(--space-6, 24px)",
-        marginBottom: "var(--space-6, 24px)",
-      }}
     >
-      {/* Version badge and timestamp header */}
-      <div
-        style={{
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "space-between",
-          marginBottom: "var(--space-4, 16px)",
-        }}
-      >
-        <div style={{ display: "flex", alignItems: "center", gap: "var(--space-2, 8px)" }}>
-          <span
-            data-testid="version-badge"
-            style={{
-              display: "inline-flex",
-              alignItems: "center",
-              gap: "var(--space-1, 4px)",
-              padding: "2px 10px",
-              borderRadius: "var(--radius-pill, 999px)",
-              backgroundColor: "var(--color-brand-indigo, #4f46e5)",
-              color: "#ffffff",
-              fontSize: 12,
-              fontWeight: 600,
-            }}
-          >
-            Lodestar AI
-            <span
-              style={{
-                opacity: 0.8,
-                fontWeight: 400,
-                marginLeft: 4,
-              }}
+      <div className="nl-lodestar-header">
+        <div className="nl-lodestar-badge">
+          <div className="nl-lodestar-icon">
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="#22C55E"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
             >
-              v{state.version}
-            </span>
-          </span>
-          <span
-            style={{
-              fontSize: 12,
-              color: "var(--color-text-secondary, #6b7280)",
-              fontWeight: 500,
-            }}
-          >
-            Portfolio briefing
+              <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" />
+            </svg>
+          </div>
+          <span className="nl-lodestar-label">
+            Lodestar AI{" "}
+            <span className="nl-lodestar-version">· v{state.version} · Portfolio briefing</span>
           </span>
         </div>
-
-        {state.lastUpdated && (
-          <span
-            data-testid="update-timestamp"
-            style={{
-              fontSize: 12,
-              color: "var(--color-text-secondary, #6b7280)",
-            }}
-          >
-            Updated {formatTimestamp(state.lastUpdated)}
-          </span>
-        )}
+        <div className="nl-lodestar-time">
+          <span className="nl-pulse-dot" aria-hidden="true"></span>
+          {timeLabel}
+        </div>
       </div>
 
-      {/* Content area */}
-      {state.isLoading && <SkeletonPlaceholder />}
+      <h2 className="nl-lodestar-headline" data-testid="briefing-headline">
+        {headlineNode}
+      </h2>
 
-      {state.error && !state.isLoading && (
-        <div
-          data-testid="briefing-error"
-          style={{
-            padding: "var(--space-4, 16px)",
-            borderRadius: "var(--radius-md, 8px)",
-            backgroundColor: "var(--color-fill-danger, #fef2f2)",
-            color: "var(--color-status-danger, #dc2626)",
-            fontSize: 14,
-            marginBottom: "var(--space-4, 16px)",
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "space-between",
-          }}
-        >
-          <span>{state.error}</span>
-          <button
-            onClick={handleRefresh}
-            data-testid="retry-button"
-            style={{
-              background: "none",
-              border: "1px solid var(--color-status-danger, #dc2626)",
-              borderRadius: "var(--radius-md, 8px)",
-              color: "var(--color-status-danger, #dc2626)",
-              padding: "4px 12px",
-              fontSize: 13,
-              cursor: "pointer",
-              fontWeight: 500,
-            }}
-          >
-            Retry
-          </button>
-        </div>
+      {state.status === "error" ? (
+        <p className="nl-lodestar-error" data-testid="briefing-error">
+          {state.error}
+        </p>
+      ) : (
+        <p className="nl-lodestar-body" data-testid="briefing-content">
+          {state.narrative ||
+            (state.status === "streaming" ? "" : "Generating portfolio analysis…")}
+          {state.status === "streaming" && (
+            <span className="nl-streaming-caret" aria-hidden="true" />
+          )}
+        </p>
       )}
 
-      {!state.isLoading && !state.error && (
-        <div data-testid="briefing-content">
-          {state.headline && (
-            <h2
-              data-testid="briefing-headline"
-              style={{
-                margin: "0 0 var(--space-3, 12px) 0",
-                fontSize: 18,
-                fontWeight: 600,
-                color: "var(--color-text-primary, #1f2937)",
-                lineHeight: 1.4,
-              }}
-            >
-              {state.headline}
-            </h2>
-          )}
-
-          {state.narrative && (
-            <div
-              data-testid="briefing-narrative"
-              style={{
-                fontSize: 14,
-                lineHeight: 1.7,
-                color: "var(--color-text-primary, #374151)",
-              }}
-            >
-              {state.narrative.split("\n\n").map((paragraph, idx) => (
-                <p
-                  key={idx}
-                  style={{
-                    margin: "0 0 var(--space-3, 12px) 0",
-                  }}
-                >
-                  {paragraph}
-                </p>
-              ))}
-            </div>
-          )}
-        </div>
-      )}
-
-      {/* Action buttons */}
-      <div
-        style={{
-          display: "flex",
-          gap: "var(--space-3, 12px)",
-          marginTop: "var(--space-4, 16px)",
-          borderTop: "1px solid var(--color-border, #e5e7eb)",
-          paddingTop: "var(--space-4, 16px)",
-        }}
-      >
+      <div className="nl-lodestar-footer">
         <button
+          className="nl-lodestar-btn nl-lodestar-btn-cta"
           onClick={handleGenerateSteerCo}
           data-testid="btn-generate-steerco"
-          style={{
-            padding: "8px 16px",
-            borderRadius: "var(--radius-md, 8px)",
-            backgroundColor: "var(--color-brand-indigo, #4f46e5)",
-            color: "#ffffff",
-            border: "none",
-            fontSize: 13,
-            fontWeight: 500,
-            cursor: "pointer",
-          }}
         >
+          <svg
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden="true"
+          >
+            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+            <polyline points="14 2 14 8 20 8" />
+            <line x1="16" y1="13" x2="8" y2="13" />
+            <line x1="16" y1="17" x2="8" y2="17" />
+          </svg>
           Generate SteerCo briefing
         </button>
-
         <button
-          onClick={handleRefresh}
-          data-testid="btn-refresh"
-          disabled={state.isLoading}
-          style={{
-            padding: "8px 16px",
-            borderRadius: "var(--radius-md, 8px)",
-            backgroundColor: "transparent",
-            color: "var(--color-text-primary, #374151)",
-            border: "1px solid var(--color-border, #e5e7eb)",
-            fontSize: 13,
-            fontWeight: 500,
-            cursor: state.isLoading ? "not-allowed" : "pointer",
-            opacity: state.isLoading ? 0.6 : 1,
-          }}
+          className="nl-lodestar-btn"
+          onClick={startStream}
+          disabled={state.status === "streaming"}
+          data-testid="btn-refresh-analysis"
         >
+          <svg
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden="true"
+          >
+            <polyline points="23 4 23 10 17 10" />
+            <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10" />
+          </svg>
           Refresh analysis
         </button>
-
         <button
+          className="nl-lodestar-btn"
           onClick={handleCopy}
-          data-testid="btn-copy"
-          disabled={!state.narrative && !state.headline}
-          style={{
-            padding: "8px 16px",
-            borderRadius: "var(--radius-md, 8px)",
-            backgroundColor: "transparent",
-            color: "var(--color-text-primary, #374151)",
-            border: "1px solid var(--color-border, #e5e7eb)",
-            fontSize: 13,
-            fontWeight: 500,
-            cursor: !state.narrative && !state.headline ? "not-allowed" : "pointer",
-            opacity: !state.narrative && !state.headline ? 0.6 : 1,
-          }}
+          disabled={!state.narrative}
+          data-testid="btn-copy-briefing"
         >
-          {copySuccess ? "Copied!" : "Copy"}
+          <svg
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden="true"
+          >
+            <rect x="9" y="9" width="13" height="13" rx="2" ry="2" />
+            <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
+          </svg>
+          {copied ? "Copied" : "Copy"}
         </button>
       </div>
     </section>
   );
-}
-
-/** Skeleton loading placeholders shown while streaming. */
-function SkeletonPlaceholder() {
-  return (
-    <div data-testid="briefing-skeleton" style={{ marginBottom: "var(--space-4, 16px)" }}>
-      {/* Headline skeleton */}
-      <div
-        style={{
-          height: 20,
-          width: "60%",
-          borderRadius: "var(--radius-md, 8px)",
-          backgroundColor: "var(--color-fill-muted, #f3f4f6)",
-          marginBottom: "var(--space-3, 12px)",
-          animation: "pulse 1.5s ease-in-out infinite",
-        }}
-      />
-      {/* Paragraph skeletons */}
-      <div
-        style={{
-          height: 14,
-          width: "100%",
-          borderRadius: "var(--radius-md, 8px)",
-          backgroundColor: "var(--color-fill-muted, #f3f4f6)",
-          marginBottom: "var(--space-2, 8px)",
-          animation: "pulse 1.5s ease-in-out infinite",
-        }}
-      />
-      <div
-        style={{
-          height: 14,
-          width: "90%",
-          borderRadius: "var(--radius-md, 8px)",
-          backgroundColor: "var(--color-fill-muted, #f3f4f6)",
-          marginBottom: "var(--space-2, 8px)",
-          animation: "pulse 1.5s ease-in-out infinite",
-        }}
-      />
-      <div
-        style={{
-          height: 14,
-          width: "75%",
-          borderRadius: "var(--radius-md, 8px)",
-          backgroundColor: "var(--color-fill-muted, #f3f4f6)",
-          marginBottom: "var(--space-2, 8px)",
-          animation: "pulse 1.5s ease-in-out infinite",
-        }}
-      />
-      <style>{`@keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.5; } }`}</style>
-    </div>
-  );
-}
-
-/** Formats an ISO timestamp or date string into a human-readable form. */
-function formatTimestamp(timestamp: string): string {
-  if (!timestamp) return "";
-  try {
-    const date = new Date(timestamp);
-    if (isNaN(date.getTime())) return timestamp;
-    return date.toLocaleString(undefined, {
-      month: "short",
-      day: "numeric",
-      year: "numeric",
-      hour: "numeric",
-      minute: "2-digit",
-    });
-  } catch {
-    return timestamp;
-  }
 }

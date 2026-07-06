@@ -14,6 +14,7 @@ from app.api.routers.roadmap import pi_features_router
 from app.api.routers.enrich import router as enrich_router
 from app.api.routers.narrative import router as narrative_router, batch_router as narrative_batch_router
 from app.api.routers.lodestar import lodestar_router
+from app.api.routers.overview import router as overview_router
 from app.stakeholders.router import router as stakeholders_router
 
 # ─── Run migrations on startup ────────────────────────────────────────────────
@@ -63,6 +64,7 @@ app.include_router(enrich_router)
 app.include_router(narrative_router)
 app.include_router(narrative_batch_router)
 app.include_router(lodestar_router)
+app.include_router(overview_router)
 app.include_router(stakeholders_router)
 
 @app.get("/health")
