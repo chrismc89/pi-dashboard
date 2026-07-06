@@ -51,6 +51,7 @@ function buildHeadline(overview: OverviewData): {
 async function getData(): Promise<{
   overview: OverviewData | null;
   findings: Finding[];
+  error?: string;
 }> {
   try {
     const [overview, findings] = await Promise.all([
@@ -58,8 +59,9 @@ async function getData(): Promise<{
       api.getFindings() as Promise<Finding[]>,
     ]);
     return { overview, findings };
-  } catch {
-    return { overview: null, findings: [] };
+  } catch (err) {
+    console.error("[overview] getData failed:", err);
+    return { overview: null, findings: [], error: String(err) };
   }
 }
 
@@ -74,8 +76,7 @@ export default async function CommandCenterPage() {
         </header>
         <div className="nl-card-panel">
           <div className="nl-empty">
-            Unable to reach the Northline API. Check that the backend is running, then
-            refresh.
+            Unable to reach the Northline API. The backend may still be starting up — wait 30 seconds and refresh.
           </div>
         </div>
       </div>

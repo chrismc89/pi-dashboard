@@ -1,14 +1,16 @@
-// Server-side uses BACKEND_URL (internal Docker network), client-side uses relative paths
+// Server-side uses BACKEND_URL (internal Docker network), client-side uses relative paths.
+// Called per-request so runtime env vars (injected by Azure Container Apps) are always read fresh.
 function getApiBase(): string {
   if (typeof window === "undefined") {
-    // Server-side: use internal Docker URL or fallback
     return process.env.BACKEND_URL || process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
   }
-  // Client-side: use relative path (proxied by nginx or Next.js rewrites)
   return "";
 }
 
-export const API_BASE = getApiBase();
+// Keep export for legacy callers but now evaluates at call time via the function.
+export const API_BASE = typeof window === "undefined"
+  ? ""
+  : "";
 
 export interface SprintData {
   jira_id: number;
@@ -46,10 +48,11 @@ export interface Finding {
 }
 
 async function fetchJSON(path: string) {
+  const base = getApiBase(); // read env fresh on every call
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 30000); // 30s timeout
   try {
-    const res = await fetch(API_BASE + path, {
+    const res = await fetch(base + path, {
       cache: "no-store",
       signal: controller.signal,
     });
