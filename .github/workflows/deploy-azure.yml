@@ -78,7 +78,7 @@ jobs:
             --resource-group ${{ vars.AZURE_RESOURCE_GROUP || 'rg-pi-dashboard-prod-centralus' }} \
             --template-file infra/azure/main.bicep \
             --parameters \
-              environmentName=${{ env.ENVIRONMENT_NAME }} \
+              environmentName=prod \
               projectName=${{ env.PROJECT_NAME }} \
               useDefaultImage=true \
               dbAdminPassword='${{ secrets.DB_ADMIN_PASSWORD }}' \
