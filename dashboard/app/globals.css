@@ -407,9 +407,8 @@ button, .btn {
 
 /* ── Responsive Breakpoints ──────────────────────────────────── */
 
-/* Base main-content layout (sidebar + top nav offset) */
+/* Base main-content layout (top nav offset only) */
 .main-content {
-  margin-left: 176px;
   margin-top: 56px;
   min-height: calc(100vh - 56px);
   padding: var(--space-8) var(--space-6) 64px;
@@ -460,11 +459,7 @@ button, .btn {
   .nav-links {
     display: none !important;
   }
-  .app-sidebar {
-    display: none !important;
-  }
   .main-content {
-    margin-left: 0 !important;
     margin-bottom: 60px !important;
     padding: var(--space-4) var(--space-4) 64px !important;
   }
