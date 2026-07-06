@@ -8,6 +8,13 @@ import { NextRequest, NextResponse } from "next/server";
  * from the container's environment variables on every request.
  */
 
+// Disable Next.js body size limit so file uploads pass through without a 500
+export const config = {
+  api: {
+    bodyParser: false,
+  },
+};
+
 // Paths handled by the frontend itself (not proxied)
 const LOCAL_PATHS = ["/api/health", "/api/parse-sync"];
 
