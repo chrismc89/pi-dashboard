@@ -303,7 +303,23 @@ def _team_health(features) -> list[TeamHealthOut]:
 
 @router.get("", response_model=OverviewOut)
 def get_overview(session: Session = Depends(get_session)):
-    _, findings = run_site()
+    try:
+        _, findings = run_site()
+    except RuntimeError:
+        # No data ingested yet — return an empty overview rather than a 500
+        from app.models import Issue
+        from sqlalchemy import select, func
+        latest = session.scalar(select(func.max(Issue.updated_at)))
+        return OverviewOut(
+            generated_at=datetime.utcnow().isoformat() + "Z",
+            last_sync=latest.isoformat() if latest else None,
+            current_pi=None,
+            other_pis=[],
+            kpis=[],
+            team_health=[],
+            critical_findings=0,
+            warning_findings=0,
+        )
     pis = get_pi_summaries(session, findings)
     features = get_feature_summaries(session, findings)
 
