@@ -295,6 +295,7 @@ class AnalysisSession(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime, default=_utcnow)
     completed_at: Mapped[Optional[datetime]] = mapped_column(DateTime, nullable=True)
     prompt_version: Mapped[str] = mapped_column(String(20), nullable=False)
+    owner_id: Mapped[Optional[str]] = mapped_column(String(64), nullable=True, index=True)
 
     sections: Mapped[list["AnalysisSectionResult"]] = relationship(
         back_populates="session", cascade="all, delete-orphan"

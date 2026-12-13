@@ -5,10 +5,29 @@ Note: actual LLM calls are not tested here (requires Azure OpenAI).
 """
 import os
 
+AUTH = {"X-Upload-Key": "test-key-123"}
+
+
+def test_enrich_requires_auth(client):
+    """All enrich endpoints reject callers with no key and no Entra header."""
+    assert client.get("/api/enrich/status").status_code == 401
+    assert client.post("/api/enrich/findings", json={}).status_code == 401
+    assert client.post("/api/enrich/briefing", json={}).status_code == 401
+
+
+def test_enrich_rejects_wrong_key(client):
+    r = client.get("/api/enrich/status", headers={"X-Upload-Key": "nope"})
+    assert r.status_code == 401
+
+
+def test_enrich_accepts_entra_header(client):
+    r = client.get("/api/enrich/status", headers={"x-ms-client-principal": "abc"})
+    assert r.status_code == 200
+
 
 def test_enrich_status_returns_config_info(client):
     """GET /api/enrich/status returns configuration info."""
-    r = client.get("/api/enrich/status")
+    r = client.get("/api/enrich/status", headers=AUTH)
     assert r.status_code == 200
     data = r.json()
     assert "status" in data
@@ -26,7 +45,7 @@ def test_enrich_findings_503_when_not_configured(client):
         import app.api.routers.enrich as enrich_mod
         enrich_mod._client_instance = None
 
-        r = client.post("/api/enrich/findings", json={
+        r = client.post("/api/enrich/findings", headers=AUTH, json={
             "findings": [{"rule_id": "test", "severity": "info", "category": "flow", "title": "t", "detail": "d"}]
         })
         assert r.status_code == 503
@@ -44,7 +63,7 @@ def test_enrich_briefing_503_when_not_configured(client):
         import app.api.routers.enrich as enrich_mod
         enrich_mod._client_instance = None
 
-        r = client.post("/api/enrich/briefing", json={
+        r = client.post("/api/enrich/briefing", headers=AUTH, json={
             "findings": [{"rule_id": "test", "severity": "info", "category": "flow", "title": "t", "detail": "d"}]
         })
         assert r.status_code == 503
@@ -56,7 +75,7 @@ def test_enrich_briefing_503_when_not_configured(client):
 
 def test_enrich_request_validation(client):
     """Enrichment endpoint validates request body."""
-    r = client.post("/api/enrich/findings", json={"findings": []})
+    r = client.post("/api/enrich/findings", headers=AUTH, json={"findings": []})
     # Empty findings is valid (just returns empty list or 503)
     assert r.status_code in (200, 503)
 

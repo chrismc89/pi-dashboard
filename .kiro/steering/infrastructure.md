@@ -34,7 +34,7 @@ Instead, API routing is handled by:
 
 ### Backend container:
 - `DB_URL` — PostgreSQL connection string (secret)
-- `UPLOAD_API_KEY` — key for upload/seed endpoints (secret, currently: waypoint-uat-2026)
+- `UPLOAD_API_KEY` — key for upload/seed endpoints (secret, stored in GitHub Actions secrets and the container app; never write the value in this repo)
 - `CORS_ORIGINS` — comma-separated allowed origins
 - `AZURE_OPENAI_ENDPOINT` — Azure OpenAI service URL
 - `AZURE_OPENAI_DEPLOYMENT` — model deployment name (gpt-4o-mini)

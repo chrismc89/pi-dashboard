@@ -23,11 +23,17 @@ import asyncio
 import threading
 from typing import Optional
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 
 
-router = APIRouter(prefix="/api/enrich", tags=["enrichment"])
+from app.api.deps import require_service_auth
+
+router = APIRouter(
+    prefix="/api/enrich",
+    tags=["enrichment"],
+    dependencies=[Depends(require_service_auth)],
+)
 
 
 # ─── Schemas ──────────────────────────────────────────────────────────────────

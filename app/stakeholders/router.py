@@ -19,13 +19,14 @@ import logging
 import os
 import re
 import uuid
+from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException, UploadFile, Query
 from fastapi.responses import PlainTextResponse
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.api.deps import get_session
+from app.api.deps import current_owner, get_session
 from app.models import AnalysisSession, AnalysisSectionResult
 from app.stakeholders.prompts import STAKEHOLDER_PROMPT_VERSION
 
@@ -84,10 +85,21 @@ def _get_adapter():
 # POST /api/stakeholders/upload
 # ---------------------------------------------------------------------------
 
+def _check_owner(row: AnalysisSession, owner: Optional[str]) -> None:
+    """404 when the session belongs to a different signed-in user.
+
+    Legacy rows (no owner) and callers with no user identity (service key,
+    local dev) are not restricted.
+    """
+    if owner and row.owner_id and row.owner_id != owner:
+        raise HTTPException(status_code=404, detail="Session not found")
+
+
 @router.post("/upload")
 def upload_transcript(
     file: UploadFile,
     db: Session = Depends(get_session),
+    owner: Optional[str] = Depends(current_owner),
 ):
     """Upload a transcript file and create a new analysis session.
 
@@ -126,6 +138,7 @@ def upload_transcript(
         has_speaker_attribution=has_speaker_attribution,
         status="pending",
         prompt_version=STAKEHOLDER_PROMPT_VERSION,
+        owner_id=owner,
     )
     db.add(analysis_session)
 
@@ -160,11 +173,17 @@ def upload_transcript(
 # ---------------------------------------------------------------------------
 
 @router.get("/sessions")
-def list_sessions(db: Session = Depends(get_session)):
-    """List all analysis sessions (most recent first)."""
-    sessions = db.scalars(
-        select(AnalysisSession).order_by(AnalysisSession.created_at.desc())
-    ).all()
+def list_sessions(
+    db: Session = Depends(get_session),
+    owner: Optional[str] = Depends(current_owner),
+):
+    """List analysis sessions the caller may see (most recent first)."""
+    stmt = select(AnalysisSession).order_by(AnalysisSession.created_at.desc())
+    if owner:
+        stmt = stmt.where(
+            (AnalysisSession.owner_id == owner) | (AnalysisSession.owner_id.is_(None))
+        )
+    sessions = db.scalars(stmt).all()
 
     return [
         {
@@ -182,13 +201,18 @@ def list_sessions(db: Session = Depends(get_session)):
 # ---------------------------------------------------------------------------
 
 @router.get("/sessions/{session_id}")
-def get_session_detail(session_id: str, db: Session = Depends(get_session)):
+def get_session_detail(
+    session_id: str,
+    db: Session = Depends(get_session),
+    owner: Optional[str] = Depends(current_owner),
+):
     """Get session detail with all section results."""
     session_row = db.scalar(
         select(AnalysisSession).where(AnalysisSession.id == session_id)
     )
     if not session_row:
         raise HTTPException(status_code=404, detail="Session not found")
+    _check_owner(session_row, owner)
 
     sections = db.scalars(
         select(AnalysisSectionResult).where(
@@ -224,13 +248,18 @@ def get_session_detail(session_id: str, db: Session = Depends(get_session)):
 # ---------------------------------------------------------------------------
 
 @router.delete("/sessions/{session_id}")
-def delete_session(session_id: str, db: Session = Depends(get_session)):
+def delete_session(
+    session_id: str,
+    db: Session = Depends(get_session),
+    owner: Optional[str] = Depends(current_owner),
+):
     """Delete a session and cascade to section results."""
     session_row = db.scalar(
         select(AnalysisSession).where(AnalysisSession.id == session_id)
     )
     if not session_row:
         raise HTTPException(status_code=404, detail="Session not found")
+    _check_owner(session_row, owner)
 
     db.delete(session_row)
     db.commit()
@@ -242,7 +271,11 @@ def delete_session(session_id: str, db: Session = Depends(get_session)):
 # ---------------------------------------------------------------------------
 
 @router.get("/sessions/{session_id}/stream")
-def stream_analysis(session_id: str, db: Session = Depends(get_session)):
+def stream_analysis(
+    session_id: str,
+    db: Session = Depends(get_session),
+    owner: Optional[str] = Depends(current_owner),
+):
     """Stream analysis results for a session via SSE.
 
     Runs all 8 sections in parallel, multiplexing SSE events.
@@ -259,6 +292,7 @@ def stream_analysis(session_id: str, db: Session = Depends(get_session)):
     )
     if not session_row:
         raise HTTPException(status_code=404, detail="Session not found")
+    _check_owner(session_row, owner)
 
     # Update session status to running
     session_row.status = "running"
@@ -295,6 +329,7 @@ def regenerate_section(
     session_id: str,
     section: str,
     db: Session = Depends(get_session),
+    owner: Optional[str] = Depends(current_owner),
 ):
     """Regenerate a single analysis section via SSE streaming.
 
@@ -307,6 +342,7 @@ def regenerate_section(
     )
     if not session_row:
         raise HTTPException(status_code=404, detail="Session not found")
+    _check_owner(session_row, owner)
 
     # Validate section key
     if section not in ANALYSIS_SECTIONS:
@@ -359,6 +395,7 @@ def export_session(
     session_id: str,
     format: str = Query(default="markdown"),
     db: Session = Depends(get_session),
+    owner: Optional[str] = Depends(current_owner),
 ):
     """Export a completed session as a Markdown file download."""
     session_row = db.scalar(
@@ -366,6 +403,7 @@ def export_session(
     )
     if not session_row:
         raise HTTPException(status_code=404, detail="Session not found")
+    _check_owner(session_row, owner)
 
     from app.stakeholders.export import ExportService
 
