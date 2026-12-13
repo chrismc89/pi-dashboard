@@ -15,7 +15,7 @@
 using './main.bicep'
 
 param environmentName = 'uat'
-param location = 'centralus'
+param location = 'eastus'
 param projectName = 'pi-dashboard'
 
 // Database
