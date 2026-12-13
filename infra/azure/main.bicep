@@ -474,10 +474,10 @@ resource openai 'Microsoft.CognitiveServices/accounts@2024-10-01' = {
   }
 }
 
-// Deploy GPT-4o-mini model
+// Deploy GPT-4.1-mini (gpt-4o-mini is deprecating and refused for new deployments)
 resource gpt4oMiniDeployment 'Microsoft.CognitiveServices/accounts/deployments@2024-10-01' = {
   parent: openai
-  name: 'gpt-4o-mini'
+  name: 'gpt-4-1-mini'
   sku: {
     name: 'GlobalStandard'
     capacity: 30  // 30K tokens per minute
@@ -485,8 +485,8 @@ resource gpt4oMiniDeployment 'Microsoft.CognitiveServices/accounts/deployments@2
   properties: {
     model: {
       format: 'OpenAI'
-      name: 'gpt-4o-mini'
-      version: '2024-07-18'
+      name: 'gpt-4.1-mini'
+      version: '2025-04-14'
     }
   }
 }
