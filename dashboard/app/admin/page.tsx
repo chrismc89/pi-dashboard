@@ -31,6 +31,13 @@ export default function AdminPage() {
   const inputRef = useRef<HTMLInputElement>(null);
 
   const seedDemo = useCallback(async () => {
+    if (
+      !window.confirm(
+        "Load demo data?\n\nThis REPLACES all existing data on the dashboard, including anything you uploaded. It cannot be undone."
+      )
+    ) {
+      return;
+    }
     setSeedState("loading");
     setSeedMsg("");
     try {

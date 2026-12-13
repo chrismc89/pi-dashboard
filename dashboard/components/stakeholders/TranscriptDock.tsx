@@ -36,12 +36,13 @@ export default function TranscriptDock({ onUploadComplete }: TranscriptDockProps
     if (!selectedFile) return;
 
     const ext = selectedFile.name.split(".").pop()?.toLowerCase();
-    if (!["txt", "vtt", "srt", "docx"].includes(ext || "")) {
-      setError("Unsupported format. Please use .txt, .vtt, .srt, or .docx");
+    // The backend (app/stakeholders/router.py) accepts only .txt up to 5 MB.
+    if (ext !== "txt") {
+      setError("Unsupported format. Please use a .txt file.");
       return;
     }
-    if (selectedFile.size > 25 * 1024 * 1024) {
-      setError("File exceeds 25 MB limit.");
+    if (selectedFile.size > 5 * 1024 * 1024) {
+      setError("File exceeds 5 MB limit.");
       return;
     }
 
@@ -147,8 +148,8 @@ export default function TranscriptDock({ onUploadComplete }: TranscriptDockProps
             📤
           </div>
           <div>
-            <div style={{ fontSize: "var(--font-size-body)", fontWeight: 500 }}>Drag & drop a .vtt, .srt, .txt or .docx — or browse</div>
-            <div style={{ fontSize: 11, color: "var(--color-text-secondary)" }}>Max 25 MB · 90 minutes recommended</div>
+            <div style={{ fontSize: "var(--font-size-body)", fontWeight: 500 }}>Drag & drop a .txt transcript — or browse</div>
+            <div style={{ fontSize: 11, color: "var(--color-text-secondary)" }}>Max 5 MB · 90 minutes recommended</div>
           </div>
         </div>
 
@@ -178,7 +179,7 @@ export default function TranscriptDock({ onUploadComplete }: TranscriptDockProps
         </div>
       </div>
 
-      <input ref={fileInputRef} type="file" accept=".txt,.vtt,.srt,.docx" onChange={handleFileChange} style={{ display: "none" }} />
+      <input ref={fileInputRef} type="file" accept=".txt" onChange={handleFileChange} style={{ display: "none" }} />
 
       {/* Error/Warning messages */}
       {error && <div role="alert" style={{ marginTop: "var(--space-3)", fontSize: "var(--font-size-body)", color: "var(--color-status-danger)" }}>{error}</div>}
