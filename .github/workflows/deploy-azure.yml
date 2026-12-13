@@ -12,7 +12,7 @@
 #
 # Variables needed (set in repo Settings → Variables → Actions):
 #   AZURE_RESOURCE_GROUP    — Target resource group (e.g. rg-pi-dashboard-prod)
-#   AZURE_LOCATION          — Azure region (e.g. centralus)
+#   AZURE_LOCATION          — Azure region (e.g. eastus)
 #   ENVIRONMENT_NAME        — Environment name (e.g. prod)
 # ─────────────────────────────────────────────────────────────────────────────
 
@@ -61,12 +61,12 @@ jobs:
       # ─── Step 1: Deploy Infrastructure (creates ACR, DB, Container Apps) ──
       - name: Ensure resource group exists
         run: |
-          RG_NAME="${{ vars.AZURE_RESOURCE_GROUP || 'rg-pi-dashboard-prod-centralus' }}"
+          RG_NAME="${{ vars.AZURE_RESOURCE_GROUP || 'rg-pi-dashboard-prod-eastus' }}"
           # Only create if it doesn't already exist — avoids location conflict on existing groups
           if ! az group show --name "$RG_NAME" &>/dev/null; then
             az group create \
               --name "$RG_NAME" \
-              --location centralus \
+              --location ${{ vars.AZURE_LOCATION || 'eastus' }} \
               --tags Project=${{ env.PROJECT_NAME }} Environment=${{ env.ENVIRONMENT_NAME }}
           else
             echo "Resource group $RG_NAME already exists — skipping create"
@@ -75,7 +75,7 @@ jobs:
       - name: Deploy Bicep template
         run: |
           az deployment group create \
-            --resource-group ${{ vars.AZURE_RESOURCE_GROUP || 'rg-pi-dashboard-prod-centralus' }} \
+            --resource-group ${{ vars.AZURE_RESOURCE_GROUP || 'rg-pi-dashboard-prod-eastus' }} \
             --template-file infra/azure/main.bicep \
             --parameters \
               environmentName=prod \
@@ -117,7 +117,7 @@ jobs:
         run: |
           # Get the backend internal FQDN (created by Bicep in step 1)
           BACKEND_FQDN=$(az containerapp show \
-            --resource-group ${{ vars.AZURE_RESOURCE_GROUP || 'rg-pi-dashboard-prod-centralus' }} \
+            --resource-group ${{ vars.AZURE_RESOURCE_GROUP || 'rg-pi-dashboard-prod-eastus' }} \
             --name pi-dashboard-prod-backend \
             --query "properties.configuration.ingress.fqdn" -o tsv 2>/dev/null || echo "")
 
@@ -137,14 +137,14 @@ jobs:
       - name: Update backend container app
         run: |
           az containerapp update \
-            --resource-group ${{ vars.AZURE_RESOURCE_GROUP || 'rg-pi-dashboard-prod-centralus' }} \
+            --resource-group ${{ vars.AZURE_RESOURCE_GROUP || 'rg-pi-dashboard-prod-eastus' }} \
             --name pi-dashboard-prod-backend \
             --image ${{ steps.get-acr.outputs.login_server }}/pi-dashboard-backend:${{ env.IMAGE_TAG }} \
             --output none
 
       - name: Update frontend container app
         run: |
-          RG="${{ vars.AZURE_RESOURCE_GROUP || 'rg-pi-dashboard-prod-centralus' }}"
+          RG="${{ vars.AZURE_RESOURCE_GROUP || 'rg-pi-dashboard-prod-eastus' }}"
 
           # Get the backend internal FQDN to set as BACKEND_URL at runtime
           BACKEND_FQDN=$(az containerapp show \
@@ -167,7 +167,7 @@ jobs:
 
           # Get backend FQDN
           BACKEND_FQDN=$(az containerapp show \
-            --resource-group ${{ vars.AZURE_RESOURCE_GROUP || 'rg-pi-dashboard-prod-centralus' }} \
+            --resource-group ${{ vars.AZURE_RESOURCE_GROUP || 'rg-pi-dashboard-prod-eastus' }} \
             --name pi-dashboard-prod-backend \
             --query "properties.configuration.ingress.fqdn" -o tsv)
 
@@ -176,13 +176,13 @@ jobs:
 
           # Run migrations via exec with workaround for non-TTY environments
           az containerapp exec \
-            --resource-group ${{ vars.AZURE_RESOURCE_GROUP || 'rg-pi-dashboard-prod-centralus' }} \
+            --resource-group ${{ vars.AZURE_RESOURCE_GROUP || 'rg-pi-dashboard-prod-eastus' }} \
             --name pi-dashboard-prod-backend \
             --command "python -c \"from app.models import create_all; create_all()\"" \
             2>/dev/null || echo "Schema creation via exec failed (TTY issue) — tables created on app startup"
 
           az containerapp exec \
-            --resource-group ${{ vars.AZURE_RESOURCE_GROUP || 'rg-pi-dashboard-prod-centralus' }} \
+            --resource-group ${{ vars.AZURE_RESOURCE_GROUP || 'rg-pi-dashboard-prod-eastus' }} \
             --name pi-dashboard-prod-backend \
             --command "python -m app.migrations.add_roadmap_dates" \
             2>/dev/null || echo "Roadmap dates migration via exec failed (TTY issue) — will run on next seed"
@@ -191,7 +191,7 @@ jobs:
       - name: Get deployment URLs
         run: |
           FRONTEND_FQDN=$(az containerapp show \
-            --resource-group ${{ vars.AZURE_RESOURCE_GROUP || 'rg-pi-dashboard-prod-centralus' }} \
+            --resource-group ${{ vars.AZURE_RESOURCE_GROUP || 'rg-pi-dashboard-prod-eastus' }} \
             --name pi-dashboard-prod-frontend \
             --query "properties.configuration.ingress.fqdn" -o tsv)
 
