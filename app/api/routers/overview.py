@@ -104,7 +104,7 @@ def _sprint_points(sprint) -> tuple[float, float]:
 
 
 def _velocity_kpi(current_pi: PISummary, all_pis: list[PISummary]) -> KPIOut:
-    """Velocity of the most recent closed/active sprint vs the average of
+    """Throughput (issues done) of the most recent closed/active sprint vs the average of
     all previously closed sprints across PIs."""
     closed: list[float] = []
     for pi in all_pis:
@@ -122,7 +122,7 @@ def _velocity_kpi(current_pi: PISummary, all_pis: list[PISummary]) -> KPIOut:
             latest_name = s.name
 
     if latest is None:
-        return KPIOut(label="Sprint velocity", value=0, unit="pts",
+        return KPIOut(label="Sprint velocity", value=0, unit="issues",
                       context="No sprint data yet")
 
     baseline = sum(closed) / len(closed) if closed else latest
@@ -132,7 +132,7 @@ def _velocity_kpi(current_pi: PISummary, all_pis: list[PISummary]) -> KPIOut:
     return KPIOut(
         label="Sprint velocity",
         value=latest,
-        unit="pts",
+        unit="issues",
         delta=abs(delta) if delta else None,
         delta_direction=direction,
         delta_tone=tone,

@@ -92,7 +92,8 @@ export default function ForecastPage() {
   const piForecasts = useMemo(() => computePIForecasts(pis, vStats, sprintTimeline, today), [pis, vStats, sprintTimeline, today]);
 
   const atRiskCount = scoredFeatures.filter(f => f.slip.label !== "On Track").length;
-  const blockedCount = scoredFeatures.filter(f => f.slip.label === "Blocked").length;
+  // Same definition as the Features page: a feature is blocked when it has a blocked story.
+  const blockedCount = rawFeatures.filter(f => (f.blocked_stories ?? 0) > 0).length;
 
   const tabs: { id: ForecastTab; label: string }[] = [
     { id: "overview", label: "📊 PI Forecast" },
@@ -141,7 +142,7 @@ export default function ForecastPage() {
                   vStats.source === "PI-issues" ? `${vStats.count} PI(s) issue count` :
                   "default estimate"}`} color={vStats.source === "manual-override" ? "var(--color-status-warning)" : "var(--color-interactive-primary)"} />
                 <StatPill label="Features At Risk" value={atRiskCount} sub={`of ${features.length}`} color="var(--color-status-warning)" />
-                <StatPill label="Blocked" value={blockedCount} sub="features" color="var(--color-status-danger)" />
+                <StatPill label="Blocked" value={blockedCount} sub="features with blocked stories" color="var(--color-status-danger)" />
               </div>
 
               {/* Velocity override control */}

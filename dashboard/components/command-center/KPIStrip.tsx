@@ -26,7 +26,7 @@ function numClass(kpi: KPI): string {
 function deltaText(kpi: KPI): string {
   const parts: string[] = [];
   if (kpi.delta != null && kpi.delta !== 0) {
-    parts.push(`${kpi.delta} ${kpi.unit === "pts" || kpi.label === "Sprint velocity" ? "pts" : ""}`.trim());
+    parts.push(`${kpi.delta} ${kpi.label === "Sprint velocity" ? kpi.unit : ""}`.trim());
   }
   if (kpi.context) parts.push(kpi.context);
   return parts.join(" · ") || "—";
