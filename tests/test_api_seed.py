@@ -58,3 +58,16 @@ def test_seed_accepts_entra_header(client):
     """Seed endpoint accepts x-ms-client-principal as auth (Entra ID)."""
     r = client.post("/api/seed-demo", headers={"x-ms-client-principal": "dGVzdA=="})
     assert r.status_code == 200
+
+
+def test_seed_refused_when_no_key_configured(client, monkeypatch):
+    """No UPLOAD_API_KEY on the server must NOT mean open access."""
+    monkeypatch.delenv("UPLOAD_API_KEY", raising=False)
+    r = client.post("/api/seed-demo")
+    assert r.status_code == 403
+
+
+def test_seed_error_does_not_leak_key_length(client):
+    r = client.post("/api/seed-demo", headers={"X-Upload-Key": "wrong"})
+    assert r.status_code == 401
+    assert "length" not in r.text.lower()

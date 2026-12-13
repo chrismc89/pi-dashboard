@@ -1,4 +1,5 @@
 from __future__ import annotations
+import logging
 import os
 from fastapi import FastAPI, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
@@ -16,6 +17,7 @@ from app.api.routers.narrative import router as narrative_router, batch_router a
 from app.api.routers.lodestar import lodestar_router
 from app.api.routers.overview import router as overview_router
 from app.stakeholders.router import router as stakeholders_router
+from app.api.deps import require_service_auth
 
 # ─── Run migrations on startup ────────────────────────────────────────────────
 def _run_startup_migrations():
@@ -31,6 +33,8 @@ def _run_startup_migrations():
         run_lodestar_version_migration()
         from app.migrations.add_stakeholder_analysis import run as run_stakeholder_migration
         run_stakeholder_migration()
+        from app.migrations.add_analysis_session_owner import run as run_owner_migration
+        run_owner_migration()
     except Exception as e:
         print(f"[startup] Migration warning: {e}")
 
@@ -87,31 +91,8 @@ def sync_status():
 
 @app.post("/api/seed-demo")
 def seed_demo(request: Request):
-    """Seed demo data. Protected by UPLOAD_API_KEY or Entra ID auth."""
-    import hmac
-    import json as _json
-
-    # Check auth: Entra ID header OR API key
-    client_principal = request.headers.get("x-ms-client-principal")
-    upload_key = os.environ.get("UPLOAD_API_KEY", "")
-    provided_key = request.headers.get("x-upload-key", "")
-
-    authenticated = False
-    if client_principal:
-        authenticated = True
-    elif not upload_key:
-        authenticated = True  # No key configured = dev mode
-    elif provided_key and hmac.compare_digest(provided_key, upload_key):
-        authenticated = True
-
-    if not authenticated:
-        from fastapi import HTTPException
-        raise HTTPException(
-            status_code=401,
-            detail=f"Invalid or missing X-Upload-Key header. "
-                   f"Got key length: {len(provided_key)}, expected length: {len(upload_key)}, "
-                   f"client_principal present: {bool(client_principal)}"
-        )
+    """Seed demo data. Requires Entra ID auth or a valid X-Upload-Key."""
+    require_service_auth(request, request.headers.get("x-upload-key"))
 
     try:
         from app.seed_demo import seed
@@ -119,13 +100,10 @@ def seed_demo(request: Request):
         seed()
         invalidate_cache()
         return {"status": "ok", "message": "Demo data seeded successfully"}
-    except Exception as e:
-        import traceback
-        tb = traceback.format_exc()
-        detail = f"{type(e).__name__}: {str(e)}"
-        # Safely encode as JSON
+    except Exception:
+        logging.getLogger(__name__).exception("seed-demo failed")
         return Response(
-            content=_json.dumps({"status": "error", "detail": detail, "traceback": tb[-500:]}),
+            content='{"status": "error", "detail": "Seeding failed. See server logs."}',
             status_code=500,
             media_type="application/json",
         )

@@ -439,9 +439,6 @@ resource frontendAuth 'Microsoft.App/containerApps/authConfigs@2024-03-01' = if 
       excludedPaths: [
         '/api/health'
         '/api/seed-demo'
-        '/api/enrich/findings'
-        '/api/enrich/briefing'
-        '/api/enrich/status'
       ]
     }
     identityProviders: {
